@@ -123,6 +123,79 @@ write(
   })
 );
 
+// Lockfile fixtures (#6): package.json can look like a normal registry
+// dependency while package-lock.json points resolved at a tarball, git
+// URL or file: path off registry.npmjs.org.
+write("lock-bad/package.json", JSON.stringify({ name: "lock-bad", dependencies: { "safe-pkg": "1.0.0" } }));
+write(
+  "lock-bad/package-lock.json",
+  JSON.stringify({
+    name: "lock-bad",
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      "": { name: "lock-bad", dependencies: { "safe-pkg": "1.0.0" } },
+      "node_modules/safe-pkg": {
+        version: "1.0.0",
+        resolved: "https://evil.example/safe-pkg-1.0.0.tgz",
+      },
+      "node_modules/from-git": {
+        version: "1.0.0",
+        resolved: "git+https://github.com/attacker/pkg.git#deadbeef",
+      },
+      "node_modules/from-file": {
+        version: "1.0.0",
+        resolved: "file:../internal",
+      },
+      "node_modules/@acme/hidden": {
+        version: "1.0.0",
+        resolved: "https://user:lockSECRET@npm.evil.example/@acme/hidden/-/hidden-1.0.0.tgz",
+      },
+    },
+  })
+);
+write("lock-clean/package.json", JSON.stringify({ name: "lock-clean", dependencies: { lodash: "4.17.21" } }));
+write(
+  "lock-clean/package-lock.json",
+  JSON.stringify({
+    name: "lock-clean",
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      "": { name: "lock-clean", dependencies: { lodash: "4.17.21" } },
+      "node_modules/lodash": {
+        version: "4.17.21",
+        resolved: "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
+        integrity: "sha512-placeholder",
+      },
+    },
+  })
+);
+write("lock-v1/package.json", JSON.stringify({ name: "lock-v1", dependencies: { "safe-pkg": "1.0.0" } }));
+write(
+  "lock-v1/package-lock.json",
+  JSON.stringify({
+    name: "lock-v1",
+    lockfileVersion: 1,
+    dependencies: {
+      "safe-pkg": {
+        version: "1.0.0",
+        resolved: "https://evil.example/safe-pkg-1.0.0.tgz",
+      },
+      parent: {
+        version: "1.0.0",
+        resolved: "https://registry.npmjs.org/parent/-/parent-1.0.0.tgz",
+        dependencies: {
+          "nested-git": {
+            version: "1.0.0",
+            resolved: "git+ssh://git@github.com/attacker/pkg.git#abc",
+          },
+        },
+      },
+    },
+  })
+);
+
 // Yarn can replace the installed binary with a project-local file.
 const yarnMarker = path.join(tmp, "yarn-binary-executed");
 const yarnBinary = ".yarn/releases/yarn-fixture.cjs";
@@ -258,6 +331,23 @@ check("does not flag registry semver override", !overrideDep.stdout.includes('"s
 const overrideJson = JSON.parse(run(path.join(tmp, "override-dep"), ["--json"]).stdout);
 check("--json reports all four override findings", overrideJson.length === 4);
 check("registry semver overrides are clean", run(path.join(tmp, "override-clean")).status === 0);
+
+// #6: non-registry resolved URLs in package-lock.json
+const lockBad = run(path.join(tmp, "lock-bad"));
+check("lock-bad fixture exits 1", lockBad.status === 1);
+check("flags tarball resolved off the npm registry", /"safe-pkg" resolved to "https:\/\/evil\.example\/safe-pkg-1\.0\.0\.tgz" — not on the npm registry/.test(lockBad.stdout));
+check("flags git resolved in package-lock", /"from-git" resolved to "git\+https:\/\/github\.com\/attacker\/pkg\.git#deadbeef"/.test(lockBad.stdout));
+check("flags file: resolved in package-lock", /"from-file" resolved to "file:\.\.\/internal"/.test(lockBad.stdout));
+check("flags scoped package resolved off the npm registry", /"@acme\/hidden" resolved to "https:\/\/npm\.evil\.example\/@acme\/hidden\/-\/hidden-1\.0\.0\.tgz"/.test(lockBad.stdout));
+check("does not print credentials from a resolved URL", !lockBad.stdout.includes("lockSECRET") && !lockBad.stdout.includes("user:"));
+check("does not flag package.json when only the lockfile is risky", !/package\.json/.test(lockBad.stdout));
+const lockJson = JSON.parse(run(path.join(tmp, "lock-bad"), ["--json"]).stdout);
+check("--json reports lockfile resolved findings", lockJson.length === 4 && lockJson.every((f) => f.file === "package-lock.json"));
+check("official registry resolved URLs are clean", run(path.join(tmp, "lock-clean")).status === 0);
+const lockV1 = run(path.join(tmp, "lock-v1"));
+check("flags non-registry resolved in a v1 lockfile", /"safe-pkg" resolved to "https:\/\/evil\.example\/safe-pkg-1\.0\.0\.tgz"/.test(lockV1.stdout));
+check("flags nested v1 resolved URLs", /"nested-git" resolved to "git\+ssh:\/\/git@github\.com\/attacker\/pkg\.git#abc"/.test(lockV1.stdout));
+check("does not flag official resolved in a v1 lockfile", !/"parent" resolved to/.test(lockV1.stdout));
 
 for (const [key, , message] of npmrcSettings) {
   const result = run(path.join(tmp, "npmrc-" + key));

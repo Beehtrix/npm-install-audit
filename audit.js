@@ -145,6 +145,59 @@ function checkPackage(file) {
   if (pkg.pnpm && typeof pkg.pnpm === "object") walkSpecs(pkg.pnpm.overrides);
 }
 
+const OFFICIAL_LOCK_RESOLVED = /^https:\/\/registry\.npmjs\.org\//i;
+
+function lockPackageName(key, meta) {
+  if (meta && typeof meta.name === "string" && meta.name) return meta.name;
+  if (!key) return "(root)";
+  const parts = String(key).split("/").filter((p) => p && p !== "node_modules");
+  if (parts.length >= 2 && parts[parts.length - 2].charAt(0) === "@") {
+    return parts[parts.length - 2] + "/" + parts[parts.length - 1];
+  }
+  return parts[parts.length - 1] || key;
+}
+
+function checkLockfile(file) {
+  let lock;
+  try {
+    if (fs.statSync(file).size >= 2e7) {
+      flag(file, "package-lock.json is too large to scan, read it by hand");
+      return;
+    }
+    lock = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    flag(file, "package-lock.json could not be parsed, read it by hand");
+    return;
+  }
+
+  const checkResolved = (name, resolved) => {
+    if (typeof resolved !== "string" || !resolved) return;
+    if (OFFICIAL_LOCK_RESOLVED.test(resolved)) return;
+    const shown = resolved.replace(/\/\/[^@\/:]+:[^@\/]*@/, "//");
+    flag(file, `"${name}" resolved to "${shown}" — not on the npm registry (git URL, other host or file: path)`);
+  };
+
+  const walkDeps = (deps) => {
+    if (!deps || typeof deps !== "object") return;
+    for (const [name, meta] of Object.entries(deps)) {
+      if (!meta || typeof meta !== "object") continue;
+      checkResolved(name, meta.resolved);
+      walkDeps(meta.dependencies);
+    }
+  };
+
+  if (lock.packages && typeof lock.packages === "object") {
+    for (const [key, meta] of Object.entries(lock.packages)) {
+      if (!key) continue;
+      if (!meta || typeof meta !== "object") continue;
+      checkResolved(lockPackageName(key, meta), meta.resolved);
+    }
+    return;
+  }
+
+  walkDeps(lock.dependencies);
+}
+
 function checkSource(file) {
   let text;
   try {
@@ -343,6 +396,7 @@ function walk(dir, depth) {
     if (e.isDirectory()) { walk(p, depth + 1); continue; }
     if (!e.isFile()) continue;
     if (e.name === "package.json") { checkPackage(p); continue; }
+    if (e.name === "package-lock.json") { checkLockfile(p); continue; }
     if (e.name === ".npmrc" || e.name === ".yarnrc" || e.name === ".yarnrc.yml") { checkRegistryConfig(p); continue; }
     if (e.name === ".envrc") flag(p, "shell script that direnv runs when you enter the folder (after direnv allow)");
     if (e.name === ".pnpmfile.cjs") flag(p, "pnpm hook file runs automatically during pnpm install");
