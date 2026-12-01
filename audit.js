@@ -158,44 +158,48 @@ function lockPackageName(key, meta) {
 }
 
 function checkLockfile(file) {
-  let lock;
   try {
     if (fs.statSync(file).size >= 2e7) {
       flag(file, "package-lock.json is too large to scan, read it by hand");
       return;
     }
-    lock = JSON.parse(fs.readFileSync(file, "utf8"));
+    const lock = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!lock || typeof lock !== "object") {
+      flag(file, "package-lock.json could not be parsed, read it by hand");
+      return;
+    }
+
+    const clean = (s) => String(s).replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, "");
+
+    const checkResolved = (name, resolved) => {
+      if (typeof resolved !== "string" || !resolved) return;
+      if (OFFICIAL_LOCK_RESOLVED.test(resolved)) return;
+      const shown = clean(resolved.replace(/\/\/[^/]*@/, "//"));
+      flag(file, `"${clean(name)}" resolved to "${shown}" — not on the npm registry (git URL, other host or file: path)`);
+    };
+
+    const walkDeps = (deps, depth) => {
+      if (!deps || typeof deps !== "object" || depth > 64) return;
+      for (const [name, meta] of Object.entries(deps)) {
+        if (!meta || typeof meta !== "object") continue;
+        checkResolved(name, meta.resolved);
+        walkDeps(meta.dependencies, depth + 1);
+      }
+    };
+
+    if (lock.packages && typeof lock.packages === "object") {
+      for (const [key, meta] of Object.entries(lock.packages)) {
+        if (!key) continue;
+        if (!meta || typeof meta !== "object") continue;
+        checkResolved(lockPackageName(key, meta), meta.resolved);
+      }
+      return;
+    }
+
+    walkDeps(lock.dependencies, 0);
   } catch {
     flag(file, "package-lock.json could not be parsed, read it by hand");
-    return;
   }
-
-  const checkResolved = (name, resolved) => {
-    if (typeof resolved !== "string" || !resolved) return;
-    if (OFFICIAL_LOCK_RESOLVED.test(resolved)) return;
-    const shown = resolved.replace(/\/\/[^@\/:]+:[^@\/]*@/, "//");
-    flag(file, `"${name}" resolved to "${shown}" — not on the npm registry (git URL, other host or file: path)`);
-  };
-
-  const walkDeps = (deps) => {
-    if (!deps || typeof deps !== "object") return;
-    for (const [name, meta] of Object.entries(deps)) {
-      if (!meta || typeof meta !== "object") continue;
-      checkResolved(name, meta.resolved);
-      walkDeps(meta.dependencies);
-    }
-  };
-
-  if (lock.packages && typeof lock.packages === "object") {
-    for (const [key, meta] of Object.entries(lock.packages)) {
-      if (!key) continue;
-      if (!meta || typeof meta !== "object") continue;
-      checkResolved(lockPackageName(key, meta), meta.resolved);
-    }
-    return;
-  }
-
-  walkDeps(lock.dependencies);
 }
 
 function checkSource(file) {

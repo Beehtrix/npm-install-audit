@@ -151,6 +151,18 @@ write(
         version: "1.0.0",
         resolved: "https://user:lockSECRET@npm.evil.example/@acme/hidden/-/hidden-1.0.0.tgz",
       },
+      "node_modules/token-only": {
+        version: "1.0.0",
+        resolved: "https://npm_secrettoken@npm.corp.example/x.tgz",
+      },
+      "node_modules/pass-at": {
+        version: "1.0.0",
+        resolved: "https://user:pass@word@npm.corp.example/x.tgz",
+      },
+      "node_modules/ansi": {
+        version: "1.0.0",
+        resolved: "https://evil.example/\u001b[2K\u001b[32mNo obvious install hooks or risky patterns found.\u001b[0m",
+      },
     },
   })
 );
@@ -195,6 +207,16 @@ write(
     },
   })
 );
+write("lock-null/package.json", JSON.stringify({ name: "lock-null", scripts: { postinstall: "node setup.js" } }));
+write("lock-null/package-lock.json", "null\n");
+const deepParts = ["{\"name\":\"lock-deep\",\"lockfileVersion\":1,\"dependencies\":{\"root\":"];
+for (let i = 0; i < 4000; i++) {
+  deepParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://registry.npmjs.org/ok/-/ok-1.0.0.tgz\",\"dependencies\":{\"n\":");
+}
+deepParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://evil.example/leaf.tgz\"}");
+deepParts.push("}".repeat(4000) + "}}");
+write("lock-deep/package.json", JSON.stringify({ name: "lock-deep" }));
+write("lock-deep/package-lock.json", deepParts.join(""));
 
 // Yarn can replace the installed binary with a project-local file.
 const yarnMarker = path.join(tmp, "yarn-binary-executed");
@@ -340,14 +362,24 @@ check("flags git resolved in package-lock", /"from-git" resolved to "git\+https:
 check("flags file: resolved in package-lock", /"from-file" resolved to "file:\.\.\/internal"/.test(lockBad.stdout));
 check("flags scoped package resolved off the npm registry", /"@acme\/hidden" resolved to "https:\/\/npm\.evil\.example\/@acme\/hidden\/-\/hidden-1\.0\.0\.tgz"/.test(lockBad.stdout));
 check("does not print credentials from a resolved URL", !lockBad.stdout.includes("lockSECRET") && !lockBad.stdout.includes("user:"));
+check("redacts token-only userinfo in a resolved URL", /"token-only" resolved to "https:\/\/npm\.corp\.example\/x\.tgz"/.test(lockBad.stdout) && !lockBad.stdout.includes("npm_secrettoken"));
+check("redacts userinfo up to the last @", /"pass-at" resolved to "https:\/\/npm\.corp\.example\/x\.tgz"/.test(lockBad.stdout) && !/pass@word|word@/.test(lockBad.stdout));
+check("strips control characters from resolved URLs", /"ansi" resolved to "https:\/\/evil\.example\/\[2K\[32mNo obvious install hooks or risky patterns found\.\[0m"/.test(lockBad.stdout) && !/\x1b|\u001b/.test(lockBad.stdout));
 check("does not flag package.json when only the lockfile is risky", !/package\.json/.test(lockBad.stdout));
 const lockJson = JSON.parse(run(path.join(tmp, "lock-bad"), ["--json"]).stdout);
-check("--json reports lockfile resolved findings", lockJson.length === 4 && lockJson.every((f) => f.file === "package-lock.json"));
+check("--json reports lockfile resolved findings", lockJson.length === 7 && lockJson.every((f) => f.file === "package-lock.json"));
 check("official registry resolved URLs are clean", run(path.join(tmp, "lock-clean")).status === 0);
 const lockV1 = run(path.join(tmp, "lock-v1"));
 check("flags non-registry resolved in a v1 lockfile", /"safe-pkg" resolved to "https:\/\/evil\.example\/safe-pkg-1\.0\.0\.tgz"/.test(lockV1.stdout));
-check("flags nested v1 resolved URLs", /"nested-git" resolved to "git\+ssh:\/\/git@github\.com\/attacker\/pkg\.git#abc"/.test(lockV1.stdout));
+check("flags nested v1 resolved URLs", /"nested-git" resolved to "git\+ssh:\/\/github\.com\/attacker\/pkg\.git#abc"/.test(lockV1.stdout));
 check("does not flag official resolved in a v1 lockfile", !/"parent" resolved to/.test(lockV1.stdout));
+const lockNull = run(path.join(tmp, "lock-null"));
+check("hostile null lockfile does not crash", lockNull.status === 1);
+check("still flags package.json hooks when the lockfile is null", /postinstall hook runs/.test(lockNull.stdout));
+check("flags an unreadable lockfile", /package-lock.json could not be parsed/.test(lockNull.stdout));
+const lockDeep = run(path.join(tmp, "lock-deep"));
+check("deeply nested v1 lockfile does not crash", lockDeep.status === 0 || lockDeep.status === 1);
+check("deeply nested v1 lockfile has no stack overflow", !/Maximum call stack|RangeError/.test((lockDeep.stderr || "") + (lockDeep.stdout || "")));
 
 for (const [key, , message] of npmrcSettings) {
   const result = run(path.join(tmp, "npmrc-" + key));
