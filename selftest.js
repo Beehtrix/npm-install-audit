@@ -368,6 +368,7 @@ check("strips control characters from resolved URLs", /"ansi" resolved to "https
 check("does not flag package.json when only the lockfile is risky", !/package\.json/.test(lockBad.stdout));
 const lockJson = JSON.parse(run(path.join(tmp, "lock-bad"), ["--json"]).stdout);
 check("--json reports lockfile resolved findings", lockJson.length === 7 && lockJson.every((f) => f.file === "package-lock.json"));
+check("does not print URL credentials in --json output", !JSON.stringify(lockJson).includes("lockSECRET") && !JSON.stringify(lockJson).includes("npm_secrettoken") && !/pass@word|word@/.test(JSON.stringify(lockJson)));
 check("official registry resolved URLs are clean", run(path.join(tmp, "lock-clean")).status === 0);
 const lockV1 = run(path.join(tmp, "lock-v1"));
 check("flags non-registry resolved in a v1 lockfile", /"safe-pkg" resolved to "https:\/\/evil\.example\/safe-pkg-1\.0\.0\.tgz"/.test(lockV1.stdout));
