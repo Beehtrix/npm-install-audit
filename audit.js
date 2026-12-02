@@ -5,6 +5,27 @@
 const fs = require("fs");
 const path = require("path");
 
+// Read a small regular file through one file descriptor, so the size check
+// and the read refer to the same file (no stat-then-read race). Returns null
+// for non-regular files or files at or above the size limit.
+function readSmall(file, max) {
+  const fd = fs.openSync(file, "r");
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile() || st.size >= max) return null;
+    const buf = Buffer.alloc(st.size);
+    let off = 0;
+    while (off < st.size) {
+      const n = fs.readSync(fd, buf, off, st.size - off, off);
+      if (n === 0) break;
+      off += n;
+    }
+    return buf.toString("utf8", 0, off);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 if (process.argv.includes("--version")) { console.log("npm-install-audit 1.8.0"); process.exit(0); }
 
 const args = process.argv.slice(2);
@@ -171,7 +192,7 @@ const NPM_CONFIG_RISKY = {
 
 function checkRegistryConfig(file) {
   let text = "";
-  try { if (fs.statSync(file).size < 2e5) text = fs.readFileSync(file, "utf8"); } catch { return; }
+  try { text = readSmall(file, 2e5) ?? ""; } catch { return; }
   const yarn = /\.yarnrc\.yml$/.test(file);
   const yarnClassic = /[\\/]\.yarnrc$/.test(file);
   for (const raw of text.split(/\r?\n/)) {
@@ -230,7 +251,7 @@ const DEVCONTAINER_HOOKS = ["initializeCommand", "onCreateCommand", "updateConte
 
 function checkDevcontainer(file) {
   let text = "";
-  try { if (fs.statSync(file).size < 2e5) text = fs.readFileSync(file, "utf8"); } catch { return; }
+  try { text = readSmall(file, 2e5) ?? ""; } catch { return; }
   const code = text.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join("\n");
   for (const hook of DEVCONTAINER_HOOKS) {
     if (!new RegExp('"' + hook + '"\\s*:').test(code)) continue;
@@ -244,7 +265,7 @@ const OFFICIAL_BUN_REGISTRY = /^https?:\/\/([^@\/]*@)?registry\.npmjs\.org\/?$/i
 
 function checkBunfig(file) {
   let text = "";
-  try { if (fs.statSync(file).size < 2e5) text = fs.readFileSync(file, "utf8"); } catch { return; }
+  try { text = readSmall(file, 2e5) ?? ""; } catch { return; }
   let section = "";
   let credentials = false;
   for (const raw of text.split(/\r?\n/)) {
@@ -285,7 +306,7 @@ function checkGit(dir) {
     if (!h.isFile() || h.name.endsWith(".sample")) continue;
     const p = path.join(hooksDir, h.name);
     let text = "";
-    try { if (fs.statSync(p).size < 2e6) text = fs.readFileSync(p, "utf8"); } catch {}
+    try { text = readSmall(p, 2e6) ?? ""; } catch {}
     let msg = "active git hook, runs automatically on git commands";
     if (/(curl|wget)\s[^\n]*\|\s*(sh|bash|cmd)|\|\s*(sh|bash)\b/.test(text)) msg += ", downloads and runs code";
     flag(p, msg);
