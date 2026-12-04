@@ -1,6 +1,6 @@
 # npm-install-audit
 
-[![selftest](https://github.com/cryptostrapon/npm-install-audit/actions/workflows/selftest.yml/badge.svg)](https://github.com/cryptostrapon/npm-install-audit/actions/workflows/selftest.yml) [![npm version](https://img.shields.io/npm/v/npm-install-audit)](https://www.npmjs.com/package/npm-install-audit) [![release](https://img.shields.io/github/v/release/cryptostrapon/npm-install-audit)](https://github.com/cryptostrapon/npm-install-audit/releases) [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-npm--install--audit-blue?logo=github)](https://github.com/marketplace/actions/npm-install-audit) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen) [![GitHub stars](https://img.shields.io/github/stars/cryptostrapon/npm-install-audit?style=social)](https://github.com/cryptostrapon/npm-install-audit/stargazers) [![npm downloads](https://img.shields.io/npm/dm/npm-install-audit)](https://www.npmjs.com/package/npm-install-audit)
+[![selftest](https://github.com/cryptostrapon/npm-install-audit/actions/workflows/selftest.yml/badge.svg)](https://github.com/cryptostrapon/npm-install-audit/actions/workflows/selftest.yml) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17414/badge)](https://www.bestpractices.dev/projects/17414) [![npm version](https://img.shields.io/npm/v/npm-install-audit)](https://www.npmjs.com/package/npm-install-audit) [![release](https://img.shields.io/github/v/release/cryptostrapon/npm-install-audit)](https://github.com/cryptostrapon/npm-install-audit/releases) [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-npm--install--audit-blue?logo=github)](https://github.com/marketplace/actions/npm-install-audit) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen) [![GitHub stars](https://img.shields.io/github/stars/cryptostrapon/npm-install-audit?style=social)](https://github.com/cryptostrapon/npm-install-audit/stargazers) [![npm downloads](https://img.shields.io/npm/dm/npm-install-audit)](https://www.npmjs.com/package/npm-install-audit)
 
 <p align="center"><img src="https://raw.githubusercontent.com/cryptostrapon/npm-install-audit/main/docs/assets/repository-cover.png" alt="Before npm install, inspect the repo. Read-only checks with zero dependencies. A clean scan is not proof of safety." width="100%"></p>
 
@@ -15,6 +15,13 @@ It reads `package.json` for install hooks (`preinstall`, `install`, `postinstall
 **New in 1.1:** it also checks `.git/hooks`, `.git/config` and `.vscode/tasks.json`. A repo sent as a zip can carry active git hooks that run on `git pull`, `git checkout` or `git commit`, so the attack does not need `npm install` at all.
 
 No dependencies. No network. Read only.
+
+**New in 1.8.0:** two checks from outside contributors. `.envrc` files, which
+[direnv](https://direnv.net/) runs as a shell script when you enter the folder
+after `direnv allow` (thanks [@NikolasPavlouCy](https://github.com/NikolasPavlouCy), #41),
+and dependencies that bypass the npm registry inside npm `overrides`, Yarn
+`resolutions` and `pnpm.overrides`, including nested entries (thanks
+[@haseemajaz](https://github.com/haseemajaz), #45).
 
 **New in 1.7.0:** three more ways a repo can run code before you notice. npm 12
 extension files (`.npm-extension.cjs`/`.mjs`, plus `extension-file` in `.npmrc`),
@@ -78,7 +85,7 @@ scanner before trusting it; scanning is not a substitute for isolation.
 If you choose the npm package instead, run this from a trusted directory too:
 
 ```sh
-npx npm-install-audit@1.7.0 /absolute/path/to/take-home-task
+npx npm-install-audit@1.8.0 /absolute/path/to/take-home-task
 ```
 
 Unlike the standalone scan, `npx` may download and execute the scanner package.
@@ -92,7 +99,7 @@ for a short review workflow you can share with a colleague or hiring team.
 In GitHub Actions, add one step after checkout and before any install step (details in [GitHub Action](#github-action)):
 
 ```yaml
-- uses: cryptostrapon/npm-install-audit@v1.7.0
+- uses: cryptostrapon/npm-install-audit@v1.8.0
 ```
 
 Or without npm, as a single file:
@@ -143,7 +150,7 @@ Run the same check in a workflow, for example on a pull request from someone you
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: cryptostrapon/npm-install-audit@v1.7.0
+- uses: cryptostrapon/npm-install-audit@v1.8.0
   with:
     path: .                  # folder to check
     fail-on-findings: true   # set to false to only report
@@ -156,6 +163,7 @@ The step fails when anything is flagged and sets the `findings` output to the nu
 - install hooks that run a command
 - `.pnpmfile.cjs` hook files, which pnpm runs during install even without a `package.json` install script
 - dependencies that bypass the npm registry: git URLs (`git+https`, `git+ssh`, `git://`), `github:`/`gitlab:`/`bitbucket:` and bare `user/repo` shorthands, tarball and other URLs, `file:` and `link:` paths — including non-registry specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, even nested ones
+- non-registry `resolved` URLs in `package-lock.json` or `npm-shrinkwrap.json`, which can point a normal-looking dependency at a git URL, another host or a `file:` path (a private registry or an intentional git/file install will also be flagged)
 - shell execution (`child_process`, `execSync`, `spawn`)
 - runtime code evaluation (`eval`, `new Function`)
 - base64 decoding at runtime
@@ -190,8 +198,9 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 ## Changelog
 
+- **1.8.0:** flags `.envrc` files run by direnv (#39, #41, thanks @NikolasPavlouCy) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (#42, #45, thanks @haseemajaz).
 - **1.7.0:** flags npm 12 extension files and `extension-file` in `.npmrc` (npm/cli#10304), dev container lifecycle commands (`initializeCommand`, `onCreateCommand`, `updateContentCommand`, `postCreateCommand`, `postStartCommand`, `postAttachCommand`), Bun `preload` and `test.preload`, Bun registries and credentials in `bunfig.toml`, and `trustedDependencies` in `package.json`. Credentials are never printed.
-- **1.6.0:** flags `ignore-scripts=true` in a workspace folder `.npmrc`, which npm ignores in workspaces (#34). Supports `workspaces` arrays, `workspaces.packages` and `*`/`**` patterns.
+- **1.6.0:** flags `ignore-scripts=true` in a workspace folder `.npmrc`, which npm ignores in workspaces (#34). Not published to npm; the check shipped in 1.7.0. Supports `workspaces` arrays, `workspaces.packages` and `*`/`**` patterns.
 - **1.5.0:** flags Yarn 1 `yarn-path` delegation in `.yarnrc`, including quoted paths and the unquoted `false` opt-out (#30). Adds a harmless take-home demo (#27), a safer standalone launch checklist (#26), and CI coverage for Linux, Windows and macOS 15 (Intel) on Node 18/20/22, including composite-action smoke tests.
 - **1.4.0:** flags `.pnpmfile.cjs` hook files (#15), `yarnPath` pointing Yarn at a project binary (#17) and risky project `.npmrc` settings: `script-shell`, `ignore-scripts=false`, `node-options`, `init-module` (#18). Thanks @Doomguy-BFG9000.
 - **1.3.2:** adds a GitHub Action (`action.yml`), so the same check can run in a workflow before any install step. No change to the checks.
@@ -237,6 +246,17 @@ how to run the tests without installing dependencies, and how to submit a safe
 reproduction. Start with a [good first issue](https://github.com/cryptostrapon/npm-install-audit/labels/good%20first%20issue).
 
 If this helped, consider [starring the repository](https://github.com/cryptostrapon/npm-install-audit). Reports, corrections and contributions are welcome in the [issue tracker](https://github.com/cryptostrapon/npm-install-audit/issues).
+
+### Contributors
+
+Thank you to everyone who added a check:
+
+| | |
+|---|---|
+| <a href="https://github.com/ayushdwivedi-stack"><img src="https://github.com/ayushdwivedi-stack.png?size=48" width="48" alt="@ayushdwivedi-stack"></a> | [@ayushdwivedi-stack](https://github.com/ayushdwivedi-stack): TypeScript scanning, `--json` and non-registry dependencies (1.2.0) |
+| <a href="https://github.com/Doomguy-BFG9000"><img src="https://github.com/Doomguy-BFG9000.png?size=48" width="48" alt="@Doomguy-BFG9000"></a> | [@Doomguy-BFG9000](https://github.com/Doomguy-BFG9000): pnpm hook files, Yarn binaries and risky `.npmrc` settings (1.4.0) |
+| <a href="https://github.com/NikolasPavlouCy"><img src="https://github.com/NikolasPavlouCy.png?size=48" width="48" alt="@NikolasPavlouCy"></a> | [@NikolasPavlouCy](https://github.com/NikolasPavlouCy): `.envrc` files run by direnv (1.8.0) |
+| <a href="https://github.com/haseemajaz"><img src="https://github.com/haseemajaz.png?size=48" width="48" alt="@haseemajaz"></a> | [@haseemajaz](https://github.com/haseemajaz): non-registry specs in `overrides`, `resolutions` and `pnpm.overrides` (1.8.0) |
 
 ## Related
 

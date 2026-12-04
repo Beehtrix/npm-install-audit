@@ -5,7 +5,28 @@
 const fs = require("fs");
 const path = require("path");
 
-if (process.argv.includes("--version")) { console.log("npm-install-audit 1.7.0"); process.exit(0); }
+// Read a small regular file through one file descriptor, so the size check
+// and the read refer to the same file (no stat-then-read race). Returns null
+// for non-regular files or files at or above the size limit.
+function readSmall(file, max) {
+  const fd = fs.openSync(file, "r");
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile() || st.size >= max) return null;
+    const buf = Buffer.alloc(st.size);
+    let off = 0;
+    while (off < st.size) {
+      const n = fs.readSync(fd, buf, off, st.size - off, off);
+      if (n === 0) break;
+      off += n;
+    }
+    return buf.toString("utf8", 0, off);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+if (process.argv.includes("--version")) { console.log("npm-install-audit 1.8.0"); process.exit(0); }
 
 const args = process.argv.slice(2);
 const jsonMode = args.includes("--json");
@@ -124,6 +145,79 @@ function checkPackage(file) {
   if (pkg.pnpm && typeof pkg.pnpm === "object") walkSpecs(pkg.pnpm.overrides);
 }
 
+const OFFICIAL_LOCK_RESOLVED = /^https:\/\/registry\.npmjs\.org\//i;
+
+function lockPackageName(key, meta) {
+  if (meta && typeof meta.name === "string" && meta.name) return meta.name;
+  if (!key) return "(root)";
+  const parts = String(key).split("/").filter((p) => p && p !== "node_modules");
+  if (parts.length >= 2 && parts[parts.length - 2].charAt(0) === "@") {
+    return parts[parts.length - 2] + "/" + parts[parts.length - 1];
+  }
+  return parts[parts.length - 1] || key;
+}
+
+function checkLockfile(file) {
+  const name = path.basename(file);
+  try {
+    let text;
+    try {
+      text = readSmall(file, 2e7);
+    } catch {
+      flag(file, name + " could not be parsed, read it by hand");
+      return;
+    }
+    if (text === null) {
+      flag(file, name + " is too large to scan, read it by hand");
+      return;
+    }
+    const lock = JSON.parse(text);
+    if (!lock || typeof lock !== "object") {
+      flag(file, name + " could not be parsed, read it by hand");
+      return;
+    }
+
+    const clean = (s) => String(s).replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, "");
+
+    const checkResolved = (name, resolved) => {
+      if (typeof resolved !== "string" || !resolved) return;
+      if (OFFICIAL_LOCK_RESOLVED.test(resolved)) return;
+      const shown = clean(resolved.replace(/\/\/[^/]*@/, "//"));
+      flag(file, `"${clean(name)}" resolved to "${shown}" — not on the npm registry (git URL, other host or file: path)`);
+    };
+
+    let truncated = false;
+    const walkDeps = (deps, depth) => {
+      if (!deps || typeof deps !== "object") return;
+      if (depth > 64) {
+        truncated = true;
+        return;
+      }
+      for (const [depName, meta] of Object.entries(deps)) {
+        if (!meta || typeof meta !== "object") continue;
+        checkResolved(depName, meta.resolved);
+        walkDeps(meta.dependencies, depth + 1);
+      }
+    };
+
+    if (lock.packages && typeof lock.packages === "object") {
+      for (const [key, meta] of Object.entries(lock.packages)) {
+        if (!key) continue;
+        if (!meta || typeof meta !== "object") continue;
+        checkResolved(lockPackageName(key, meta), meta.resolved);
+      }
+      return;
+    }
+
+    walkDeps(lock.dependencies, 0);
+    if (truncated) {
+      flag(file, name + " is too deeply nested to finish scanning, read it by hand");
+    }
+  } catch {
+    flag(file, name + " could not be parsed, read it by hand");
+  }
+}
+
 function checkSource(file) {
   let text;
   try {
@@ -171,7 +265,7 @@ const NPM_CONFIG_RISKY = {
 
 function checkRegistryConfig(file) {
   let text = "";
-  try { if (fs.statSync(file).size < 2e5) text = fs.readFileSync(file, "utf8"); } catch { return; }
+  try { text = readSmall(file, 2e5) ?? ""; } catch { return; }
   const yarn = /\.yarnrc\.yml$/.test(file);
   const yarnClassic = /[\\/]\.yarnrc$/.test(file);
   for (const raw of text.split(/\r?\n/)) {
@@ -230,7 +324,7 @@ const DEVCONTAINER_HOOKS = ["initializeCommand", "onCreateCommand", "updateConte
 
 function checkDevcontainer(file) {
   let text = "";
-  try { if (fs.statSync(file).size < 2e5) text = fs.readFileSync(file, "utf8"); } catch { return; }
+  try { text = readSmall(file, 2e5) ?? ""; } catch { return; }
   const code = text.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join("\n");
   for (const hook of DEVCONTAINER_HOOKS) {
     if (!new RegExp('"' + hook + '"\\s*:').test(code)) continue;
@@ -244,7 +338,7 @@ const OFFICIAL_BUN_REGISTRY = /^https?:\/\/([^@\/]*@)?registry\.npmjs\.org\/?$/i
 
 function checkBunfig(file) {
   let text = "";
-  try { if (fs.statSync(file).size < 2e5) text = fs.readFileSync(file, "utf8"); } catch { return; }
+  try { text = readSmall(file, 2e5) ?? ""; } catch { return; }
   let section = "";
   let credentials = false;
   for (const raw of text.split(/\r?\n/)) {
@@ -285,7 +379,7 @@ function checkGit(dir) {
     if (!h.isFile() || h.name.endsWith(".sample")) continue;
     const p = path.join(hooksDir, h.name);
     let text = "";
-    try { if (fs.statSync(p).size < 2e6) text = fs.readFileSync(p, "utf8"); } catch {}
+    try { text = readSmall(p, 2e6) ?? ""; } catch {}
     let msg = "active git hook, runs automatically on git commands";
     if (/(curl|wget)\s[^\n]*\|\s*(sh|bash|cmd)|\|\s*(sh|bash)\b/.test(text)) msg += ", downloads and runs code";
     flag(p, msg);
@@ -322,6 +416,7 @@ function walk(dir, depth) {
     if (e.isDirectory()) { walk(p, depth + 1); continue; }
     if (!e.isFile()) continue;
     if (e.name === "package.json") { checkPackage(p); continue; }
+    if (e.name === "package-lock.json" || e.name === "npm-shrinkwrap.json") { checkLockfile(p); continue; }
     if (e.name === ".npmrc" || e.name === ".yarnrc" || e.name === ".yarnrc.yml") { checkRegistryConfig(p); continue; }
     if (e.name === ".envrc") flag(p, "shell script that direnv runs when you enter the folder (after direnv allow)");
     if (e.name === ".pnpmfile.cjs") flag(p, "pnpm hook file runs automatically during pnpm install");
