@@ -145,6 +145,79 @@ function checkPackage(file) {
   if (pkg.pnpm && typeof pkg.pnpm === "object") walkSpecs(pkg.pnpm.overrides);
 }
 
+const OFFICIAL_LOCK_RESOLVED = /^https:\/\/registry\.npmjs\.org\//i;
+
+function lockPackageName(key, meta) {
+  if (meta && typeof meta.name === "string" && meta.name) return meta.name;
+  if (!key) return "(root)";
+  const parts = String(key).split("/").filter((p) => p && p !== "node_modules");
+  if (parts.length >= 2 && parts[parts.length - 2].charAt(0) === "@") {
+    return parts[parts.length - 2] + "/" + parts[parts.length - 1];
+  }
+  return parts[parts.length - 1] || key;
+}
+
+function checkLockfile(file) {
+  const name = path.basename(file);
+  try {
+    let text;
+    try {
+      text = readSmall(file, 2e7);
+    } catch {
+      flag(file, name + " could not be parsed, read it by hand");
+      return;
+    }
+    if (text === null) {
+      flag(file, name + " is too large to scan, read it by hand");
+      return;
+    }
+    const lock = JSON.parse(text);
+    if (!lock || typeof lock !== "object") {
+      flag(file, name + " could not be parsed, read it by hand");
+      return;
+    }
+
+    const clean = (s) => String(s).replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, "");
+
+    const checkResolved = (name, resolved) => {
+      if (typeof resolved !== "string" || !resolved) return;
+      if (OFFICIAL_LOCK_RESOLVED.test(resolved)) return;
+      const shown = clean(resolved.replace(/\/\/[^/]*@/, "//"));
+      flag(file, `"${clean(name)}" resolved to "${shown}" — not on the npm registry (git URL, other host or file: path)`);
+    };
+
+    let truncated = false;
+    const walkDeps = (deps, depth) => {
+      if (!deps || typeof deps !== "object") return;
+      if (depth > 64) {
+        truncated = true;
+        return;
+      }
+      for (const [depName, meta] of Object.entries(deps)) {
+        if (!meta || typeof meta !== "object") continue;
+        checkResolved(depName, meta.resolved);
+        walkDeps(meta.dependencies, depth + 1);
+      }
+    };
+
+    if (lock.packages && typeof lock.packages === "object") {
+      for (const [key, meta] of Object.entries(lock.packages)) {
+        if (!key) continue;
+        if (!meta || typeof meta !== "object") continue;
+        checkResolved(lockPackageName(key, meta), meta.resolved);
+      }
+      return;
+    }
+
+    walkDeps(lock.dependencies, 0);
+    if (truncated) {
+      flag(file, name + " is too deeply nested to finish scanning, read it by hand");
+    }
+  } catch {
+    flag(file, name + " could not be parsed, read it by hand");
+  }
+}
+
 function checkSource(file) {
   let text;
   try {
@@ -343,6 +416,7 @@ function walk(dir, depth) {
     if (e.isDirectory()) { walk(p, depth + 1); continue; }
     if (!e.isFile()) continue;
     if (e.name === "package.json") { checkPackage(p); continue; }
+    if (e.name === "package-lock.json" || e.name === "npm-shrinkwrap.json") { checkLockfile(p); continue; }
     if (e.name === ".npmrc" || e.name === ".yarnrc" || e.name === ".yarnrc.yml") { checkRegistryConfig(p); continue; }
     if (e.name === ".envrc") flag(p, "shell script that direnv runs when you enter the folder (after direnv allow)");
     if (e.name === ".pnpmfile.cjs") flag(p, "pnpm hook file runs automatically during pnpm install");

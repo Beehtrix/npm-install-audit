@@ -123,6 +123,142 @@ write(
   })
 );
 
+// Lockfile fixtures (#6): package.json can look like a normal registry
+// dependency while package-lock.json points resolved at a tarball, git
+// URL or file: path off registry.npmjs.org.
+write("lock-bad/package.json", JSON.stringify({ name: "lock-bad", dependencies: { "safe-pkg": "1.0.0" } }));
+write(
+  "lock-bad/package-lock.json",
+  JSON.stringify({
+    name: "lock-bad",
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      "": { name: "lock-bad", dependencies: { "safe-pkg": "1.0.0" } },
+      "node_modules/safe-pkg": {
+        version: "1.0.0",
+        resolved: "https://evil.example/safe-pkg-1.0.0.tgz",
+      },
+      "node_modules/from-git": {
+        version: "1.0.0",
+        resolved: "git+https://github.com/attacker/pkg.git#deadbeef",
+      },
+      "node_modules/from-file": {
+        version: "1.0.0",
+        resolved: "file:../internal",
+      },
+      "node_modules/@acme/hidden": {
+        version: "1.0.0",
+        resolved: "https://user:lockSECRET@npm.evil.example/@acme/hidden/-/hidden-1.0.0.tgz",
+      },
+      "node_modules/token-only": {
+        version: "1.0.0",
+        resolved: "https://npm_secrettoken@npm.corp.example/x.tgz",
+      },
+      "node_modules/pass-at": {
+        version: "1.0.0",
+        resolved: "https://user:pass@word@npm.corp.example/x.tgz",
+      },
+      "node_modules/ansi": {
+        version: "1.0.0",
+        resolved: "https://evil.example/\u001b[2K\u001b[32mNo obvious install hooks or risky patterns found.\u001b[0m",
+      },
+    },
+  })
+);
+write("lock-clean/package.json", JSON.stringify({ name: "lock-clean", dependencies: { lodash: "4.17.21" } }));
+write(
+  "lock-clean/package-lock.json",
+  JSON.stringify({
+    name: "lock-clean",
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      "": { name: "lock-clean", dependencies: { lodash: "4.17.21" } },
+      "node_modules/lodash": {
+        version: "4.17.21",
+        resolved: "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
+        integrity: "sha512-placeholder",
+      },
+    },
+  })
+);
+write("lock-v1/package.json", JSON.stringify({ name: "lock-v1", dependencies: { "safe-pkg": "1.0.0" } }));
+write(
+  "lock-v1/package-lock.json",
+  JSON.stringify({
+    name: "lock-v1",
+    lockfileVersion: 1,
+    dependencies: {
+      "safe-pkg": {
+        version: "1.0.0",
+        resolved: "https://evil.example/safe-pkg-1.0.0.tgz",
+      },
+      parent: {
+        version: "1.0.0",
+        resolved: "https://registry.npmjs.org/parent/-/parent-1.0.0.tgz",
+        dependencies: {
+          "nested-git": {
+            version: "1.0.0",
+            resolved: "git+ssh://git@github.com/attacker/pkg.git#abc",
+          },
+        },
+      },
+    },
+  })
+);
+write("lock-null/package.json", JSON.stringify({ name: "lock-null", scripts: { postinstall: "node setup.js" } }));
+write("lock-null/package-lock.json", "null\n");
+const deepParts = ["{\"name\":\"lock-deep\",\"lockfileVersion\":1,\"dependencies\":{\"root\":"];
+for (let i = 0; i < 4000; i++) {
+  deepParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://registry.npmjs.org/ok/-/ok-1.0.0.tgz\",\"dependencies\":{\"n\":");
+}
+deepParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://evil.example/leaf.tgz\"}");
+deepParts.push("}}".repeat(4000) + "}}");
+write("lock-deep/package.json", JSON.stringify({ name: "lock-deep" }));
+write("lock-deep/package-lock.json", deepParts.join(""));
+const midParts = ["{\"name\":\"lock-mid\",\"lockfileVersion\":1,\"dependencies\":{\"root\":"];
+for (let i = 0; i < 10; i++) {
+  midParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://registry.npmjs.org/ok/-/ok-1.0.0.tgz\",\"dependencies\":{\"n\":");
+}
+midParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://evil.example/leaf.tgz\"}");
+midParts.push("}}".repeat(10) + "}}");
+write("lock-mid/package.json", JSON.stringify({ name: "lock-mid" }));
+write("lock-mid/package-lock.json", midParts.join(""));
+write("lock-shrinkwrap/package.json", JSON.stringify({ name: "lock-shrinkwrap", dependencies: { "safe-pkg": "1.0.0" } }));
+write(
+  "lock-shrinkwrap/npm-shrinkwrap.json",
+  JSON.stringify({
+    name: "lock-shrinkwrap",
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      "": { name: "lock-shrinkwrap", dependencies: { "safe-pkg": "1.0.0" } },
+      "node_modules/safe-pkg": {
+        version: "1.0.0",
+        resolved: "https://evil.example/safe-pkg-1.0.0.tgz",
+      },
+    },
+  })
+);
+write("lock-shrinkwrap-clean/package.json", JSON.stringify({ name: "lock-shrinkwrap-clean", dependencies: { lodash: "4.17.21" } }));
+write(
+  "lock-shrinkwrap-clean/npm-shrinkwrap.json",
+  JSON.stringify({
+    name: "lock-shrinkwrap-clean",
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      "": { name: "lock-shrinkwrap-clean", dependencies: { lodash: "4.17.21" } },
+      "node_modules/lodash": {
+        version: "4.17.21",
+        resolved: "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
+        integrity: "sha512-placeholder",
+      },
+    },
+  })
+);
+
 // Yarn can replace the installed binary with a project-local file.
 const yarnMarker = path.join(tmp, "yarn-binary-executed");
 const yarnBinary = ".yarn/releases/yarn-fixture.cjs";
@@ -258,6 +394,42 @@ check("does not flag registry semver override", !overrideDep.stdout.includes('"s
 const overrideJson = JSON.parse(run(path.join(tmp, "override-dep"), ["--json"]).stdout);
 check("--json reports all four override findings", overrideJson.length === 4);
 check("registry semver overrides are clean", run(path.join(tmp, "override-clean")).status === 0);
+
+// #6: non-registry resolved URLs in package-lock.json
+const lockBad = run(path.join(tmp, "lock-bad"));
+check("lock-bad fixture exits 1", lockBad.status === 1);
+check("flags tarball resolved off the npm registry", /"safe-pkg" resolved to "https:\/\/evil\.example\/safe-pkg-1\.0\.0\.tgz" — not on the npm registry/.test(lockBad.stdout));
+check("flags git resolved in package-lock", /"from-git" resolved to "git\+https:\/\/github\.com\/attacker\/pkg\.git#deadbeef"/.test(lockBad.stdout));
+check("flags file: resolved in package-lock", /"from-file" resolved to "file:\.\.\/internal"/.test(lockBad.stdout));
+check("flags scoped package resolved off the npm registry", /"@acme\/hidden" resolved to "https:\/\/npm\.evil\.example\/@acme\/hidden\/-\/hidden-1\.0\.0\.tgz"/.test(lockBad.stdout));
+check("does not print credentials from a resolved URL", !lockBad.stdout.includes("lockSECRET") && !lockBad.stdout.includes("user:"));
+check("redacts token-only userinfo in a resolved URL", /"token-only" resolved to "https:\/\/npm\.corp\.example\/x\.tgz"/.test(lockBad.stdout) && !lockBad.stdout.includes("npm_secrettoken"));
+check("redacts userinfo up to the last @", /"pass-at" resolved to "https:\/\/npm\.corp\.example\/x\.tgz"/.test(lockBad.stdout) && !/pass@word|word@/.test(lockBad.stdout));
+check("strips control characters from resolved URLs", /"ansi" resolved to "https:\/\/evil\.example\/\[2K\[32mNo obvious install hooks or risky patterns found\.\[0m"/.test(lockBad.stdout) && !/\x1b|\u001b/.test(lockBad.stdout));
+check("does not flag package.json when only the lockfile is risky", !/package\.json/.test(lockBad.stdout));
+const lockJson = JSON.parse(run(path.join(tmp, "lock-bad"), ["--json"]).stdout);
+check("--json reports lockfile resolved findings", lockJson.length === 7 && lockJson.every((f) => f.file === "package-lock.json"));
+check("does not print URL credentials in --json output", !JSON.stringify(lockJson).includes("lockSECRET") && !JSON.stringify(lockJson).includes("npm_secrettoken") && !/pass@word|word@/.test(JSON.stringify(lockJson)));
+check("official registry resolved URLs are clean", run(path.join(tmp, "lock-clean")).status === 0);
+const lockV1 = run(path.join(tmp, "lock-v1"));
+check("flags non-registry resolved in a v1 lockfile", /"safe-pkg" resolved to "https:\/\/evil\.example\/safe-pkg-1\.0\.0\.tgz"/.test(lockV1.stdout));
+check("flags nested v1 resolved URLs", /"nested-git" resolved to "git\+ssh:\/\/github\.com\/attacker\/pkg\.git#abc"/.test(lockV1.stdout));
+check("does not flag official resolved in a v1 lockfile", !/"parent" resolved to/.test(lockV1.stdout));
+const lockNull = run(path.join(tmp, "lock-null"));
+check("hostile null lockfile does not crash", lockNull.status === 1);
+check("still flags package.json hooks when the lockfile is null", /postinstall hook runs/.test(lockNull.stdout));
+check("flags an unreadable lockfile", /package-lock.json could not be parsed/.test(lockNull.stdout));
+const lockDeep = run(path.join(tmp, "lock-deep"));
+check("deeply nested v1 lockfile does not crash", lockDeep.status === 1);
+check("deeply nested v1 lockfile has no stack overflow", !/Maximum call stack|RangeError/.test((lockDeep.stderr || "") + (lockDeep.stdout || "")));
+check("reports when a v1 lockfile is too deep to finish scanning", /package-lock.json is too deeply nested to finish scanning/.test(lockDeep.stdout));
+const lockMid = run(path.join(tmp, "lock-mid"));
+check("flags a non-registry resolved URL nested inside a valid v1 lockfile", /"n" resolved to "https:\/\/evil\.example\/leaf\.tgz"/.test(lockMid.stdout));
+check("does not warn about depth on a shallow v1 lockfile", !/too deeply nested/.test(lockMid.stdout));
+const lockShrink = run(path.join(tmp, "lock-shrinkwrap"));
+check("lock-shrinkwrap fixture exits 1", lockShrink.status === 1);
+check("flags non-registry resolved in npm-shrinkwrap.json", /npm-shrinkwrap\.json: "safe-pkg" resolved to "https:\/\/evil\.example\/safe-pkg-1\.0\.0\.tgz"/.test(lockShrink.stdout));
+check("official registry resolved URLs in npm-shrinkwrap.json are clean", run(path.join(tmp, "lock-shrinkwrap-clean")).status === 0);
 
 for (const [key, , message] of npmrcSettings) {
   const result = run(path.join(tmp, "npmrc-" + key));
