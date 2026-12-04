@@ -158,14 +158,22 @@ function lockPackageName(key, meta) {
 }
 
 function checkLockfile(file) {
+  const name = path.basename(file);
   try {
-    if (fs.statSync(file).size >= 2e7) {
-      flag(file, "package-lock.json is too large to scan, read it by hand");
+    let text;
+    try {
+      text = readSmall(file, 2e7);
+    } catch {
+      flag(file, name + " could not be parsed, read it by hand");
       return;
     }
-    const lock = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (text === null) {
+      flag(file, name + " is too large to scan, read it by hand");
+      return;
+    }
+    const lock = JSON.parse(text);
     if (!lock || typeof lock !== "object") {
-      flag(file, "package-lock.json could not be parsed, read it by hand");
+      flag(file, name + " could not be parsed, read it by hand");
       return;
     }
 
@@ -178,11 +186,16 @@ function checkLockfile(file) {
       flag(file, `"${clean(name)}" resolved to "${shown}" — not on the npm registry (git URL, other host or file: path)`);
     };
 
+    let truncated = false;
     const walkDeps = (deps, depth) => {
-      if (!deps || typeof deps !== "object" || depth > 64) return;
-      for (const [name, meta] of Object.entries(deps)) {
+      if (!deps || typeof deps !== "object") return;
+      if (depth > 64) {
+        truncated = true;
+        return;
+      }
+      for (const [depName, meta] of Object.entries(deps)) {
         if (!meta || typeof meta !== "object") continue;
-        checkResolved(name, meta.resolved);
+        checkResolved(depName, meta.resolved);
         walkDeps(meta.dependencies, depth + 1);
       }
     };
@@ -197,8 +210,11 @@ function checkLockfile(file) {
     }
 
     walkDeps(lock.dependencies, 0);
+    if (truncated) {
+      flag(file, name + " is too deeply nested to finish scanning, read it by hand");
+    }
   } catch {
-    flag(file, "package-lock.json could not be parsed, read it by hand");
+    flag(file, name + " could not be parsed, read it by hand");
   }
 }
 
@@ -400,7 +416,7 @@ function walk(dir, depth) {
     if (e.isDirectory()) { walk(p, depth + 1); continue; }
     if (!e.isFile()) continue;
     if (e.name === "package.json") { checkPackage(p); continue; }
-    if (e.name === "package-lock.json") { checkLockfile(p); continue; }
+    if (e.name === "package-lock.json" || e.name === "npm-shrinkwrap.json") { checkLockfile(p); continue; }
     if (e.name === ".npmrc" || e.name === ".yarnrc" || e.name === ".yarnrc.yml") { checkRegistryConfig(p); continue; }
     if (e.name === ".envrc") flag(p, "shell script that direnv runs when you enter the folder (after direnv allow)");
     if (e.name === ".pnpmfile.cjs") flag(p, "pnpm hook file runs automatically during pnpm install");

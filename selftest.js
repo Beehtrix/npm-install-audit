@@ -214,9 +214,50 @@ for (let i = 0; i < 4000; i++) {
   deepParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://registry.npmjs.org/ok/-/ok-1.0.0.tgz\",\"dependencies\":{\"n\":");
 }
 deepParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://evil.example/leaf.tgz\"}");
-deepParts.push("}".repeat(4000) + "}}");
+deepParts.push("}}".repeat(4000) + "}}");
 write("lock-deep/package.json", JSON.stringify({ name: "lock-deep" }));
 write("lock-deep/package-lock.json", deepParts.join(""));
+const midParts = ["{\"name\":\"lock-mid\",\"lockfileVersion\":1,\"dependencies\":{\"root\":"];
+for (let i = 0; i < 10; i++) {
+  midParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://registry.npmjs.org/ok/-/ok-1.0.0.tgz\",\"dependencies\":{\"n\":");
+}
+midParts.push("{\"version\":\"1.0.0\",\"resolved\":\"https://evil.example/leaf.tgz\"}");
+midParts.push("}}".repeat(10) + "}}");
+write("lock-mid/package.json", JSON.stringify({ name: "lock-mid" }));
+write("lock-mid/package-lock.json", midParts.join(""));
+write("lock-shrinkwrap/package.json", JSON.stringify({ name: "lock-shrinkwrap", dependencies: { "safe-pkg": "1.0.0" } }));
+write(
+  "lock-shrinkwrap/npm-shrinkwrap.json",
+  JSON.stringify({
+    name: "lock-shrinkwrap",
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      "": { name: "lock-shrinkwrap", dependencies: { "safe-pkg": "1.0.0" } },
+      "node_modules/safe-pkg": {
+        version: "1.0.0",
+        resolved: "https://evil.example/safe-pkg-1.0.0.tgz",
+      },
+    },
+  })
+);
+write("lock-shrinkwrap-clean/package.json", JSON.stringify({ name: "lock-shrinkwrap-clean", dependencies: { lodash: "4.17.21" } }));
+write(
+  "lock-shrinkwrap-clean/npm-shrinkwrap.json",
+  JSON.stringify({
+    name: "lock-shrinkwrap-clean",
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      "": { name: "lock-shrinkwrap-clean", dependencies: { lodash: "4.17.21" } },
+      "node_modules/lodash": {
+        version: "4.17.21",
+        resolved: "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz",
+        integrity: "sha512-placeholder",
+      },
+    },
+  })
+);
 
 // Yarn can replace the installed binary with a project-local file.
 const yarnMarker = path.join(tmp, "yarn-binary-executed");
@@ -379,8 +420,16 @@ check("hostile null lockfile does not crash", lockNull.status === 1);
 check("still flags package.json hooks when the lockfile is null", /postinstall hook runs/.test(lockNull.stdout));
 check("flags an unreadable lockfile", /package-lock.json could not be parsed/.test(lockNull.stdout));
 const lockDeep = run(path.join(tmp, "lock-deep"));
-check("deeply nested v1 lockfile does not crash", lockDeep.status === 0 || lockDeep.status === 1);
+check("deeply nested v1 lockfile does not crash", lockDeep.status === 1);
 check("deeply nested v1 lockfile has no stack overflow", !/Maximum call stack|RangeError/.test((lockDeep.stderr || "") + (lockDeep.stdout || "")));
+check("reports when a v1 lockfile is too deep to finish scanning", /package-lock.json is too deeply nested to finish scanning/.test(lockDeep.stdout));
+const lockMid = run(path.join(tmp, "lock-mid"));
+check("flags a non-registry resolved URL nested inside a valid v1 lockfile", /"n" resolved to "https:\/\/evil\.example\/leaf\.tgz"/.test(lockMid.stdout));
+check("does not warn about depth on a shallow v1 lockfile", !/too deeply nested/.test(lockMid.stdout));
+const lockShrink = run(path.join(tmp, "lock-shrinkwrap"));
+check("lock-shrinkwrap fixture exits 1", lockShrink.status === 1);
+check("flags non-registry resolved in npm-shrinkwrap.json", /npm-shrinkwrap\.json: "safe-pkg" resolved to "https:\/\/evil\.example\/safe-pkg-1\.0\.0\.tgz"/.test(lockShrink.stdout));
+check("official registry resolved URLs in npm-shrinkwrap.json are clean", run(path.join(tmp, "lock-shrinkwrap-clean")).status === 0);
 
 for (const [key, , message] of npmrcSettings) {
   const result = run(path.join(tmp, "npmrc-" + key));
