@@ -113,6 +113,10 @@ function checkPackage(file) {
     flag(file, "trustedDependencies lets these packages run install scripts under Bun: " + pkg.trustedDependencies.slice(0, 10).join(", "));
   }
 
+  if (typeof pkg.packageManager === "string" && /https?:\/\/|file:/i.test(pkg.packageManager)) {
+    flag(file, "packageManager points Corepack at a URL or file (Corepack runs it when COREPACK_ENABLE_UNSAFE_CUSTOM_URLS=1): " + pkg.packageManager.replace(/\/\/[^@\/]*@/, "//"));
+  }
+
   const checkSpec = (name, spec) => {
     if (typeof spec !== "string") return;
     for (const [re, why] of NON_REGISTRY_DEP) {
