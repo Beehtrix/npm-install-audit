@@ -256,8 +256,11 @@ Thank you to everyone who added a check:
 |---|---|
 | <a href="https://github.com/ayushdwivedi-stack"><img src="https://github.com/ayushdwivedi-stack.png?size=48" width="48" alt="@ayushdwivedi-stack"></a> | [@ayushdwivedi-stack](https://github.com/ayushdwivedi-stack): TypeScript scanning, `--json` and non-registry dependencies (1.2.0) |
 | <a href="https://github.com/Doomguy-BFG9000"><img src="https://github.com/Doomguy-BFG9000.png?size=48" width="48" alt="@Doomguy-BFG9000"></a> | [@Doomguy-BFG9000](https://github.com/Doomguy-BFG9000): pnpm hook files, Yarn binaries and risky `.npmrc` settings (1.4.0) |
-| <a href="https://github.com/NikolasPavlouCy"><img src="https://github.com/NikolasPavlouCy.png?size=48" width="48" alt="@NikolasPavlouCy"></a> | [@NikolasPavlouCy](https://github.com/NikolasPavlouCy): `.envrc` files run by direnv (1.8.0) |
+| <a href="https://github.com/NikolasPavlouCy"><img src="https://github.com/NikolasPavlouCy.png?size=48" width="48" alt="@NikolasPavlouCy"></a> | [@NikolasPavlouCy](https://github.com/NikolasPavlouCy): `.envrc` files run by direnv (1.8.0); a `packageManager` field that points Corepack at a URL or `file:` path (on main, not yet released; PR #46) |
 | <a href="https://github.com/haseemajaz"><img src="https://github.com/haseemajaz.png?size=48" width="48" alt="@haseemajaz"></a> | [@haseemajaz](https://github.com/haseemajaz): non-registry specs in `overrides`, `resolutions` and `pnpm.overrides` (1.8.0) |
+| <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (on main, not yet released; PR #47) |
+
+
 
 ## Related
 
