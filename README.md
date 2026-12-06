@@ -6,41 +6,16 @@
 
 A small Node script to run **before** `npm install` on a repo you did not write: a take-home test from a recruiter, a "quick look" project from a stranger, an unknown clone.
 
-It reads `package.json` for install hooks (`preinstall`, `install`, `postinstall`, `prepare`) and dependencies that bypass the npm registry, and scans `.js`, `.cjs`, `.mjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx` and `.sh` files for patterns that fake interview repos and malicious packages tend to use.
+It reads the project without running it and flags the places where code can run on your machine before you have read it:
 
-**New in 1.4:** it flags `.pnpmfile.cjs` hook files, a `yarnPath` that points Yarn at a binary inside the project, and project `.npmrc` settings that change how npm runs scripts (`script-shell`, `ignore-scripts=false`, `node-options`, `init-module`). All three checks were contributed by [@Doomguy-BFG9000](https://github.com/Doomguy-BFG9000).
+- **install hooks** in `package.json` (`preinstall`, `install`, `postinstall`, `prepare`) and dependencies that bypass the npm registry (git, tarball, `file:`, also inside `overrides` and `resolutions`; lockfile `resolved` URLs on main);
+- **package manager config** that changes what runs: `.npmrc`, `.yarnrc` / `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`, Corepack `packageManager` (on main), registry tokens and custom registries;
+- **code that runs without npm install:** `.git/hooks`, risky `.git/config`, VS Code folder-open tasks, dev container commands, `.envrc`;
+- **suspicious patterns** in `.js`, `.cjs`, `.mjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx` and `.sh` files that fake interview repos and malicious packages tend to use.
 
-**New in 1.3:** it checks `.npmrc`, `.yarnrc` and `.yarnrc.yml` for an auth token or a registry other than npmjs.org. A project from a stranger that ships its own token can install a package nobody can see on the public registry, which is how a recent fake Fiverr job hid its loader. The token itself is never printed.
+No dependencies. No network. Read only. Tested on Linux, Windows and macOS with Node 18, 20 and 22.
 
-**New in 1.1:** it also checks `.git/hooks`, `.git/config` and `.vscode/tasks.json`. A repo sent as a zip can carry active git hooks that run on `git pull`, `git checkout` or `git commit`, so the attack does not need `npm install` at all.
-
-No dependencies. No network. Read only.
-
-**New in 1.8.0:** two checks from outside contributors. `.envrc` files, which
-[direnv](https://direnv.net/) runs as a shell script when you enter the folder
-after `direnv allow` (thanks [@NikolasPavlouCy](https://github.com/NikolasPavlouCy), #41),
-and dependencies that bypass the npm registry inside npm `overrides`, Yarn
-`resolutions` and `pnpm.overrides`, including nested entries (thanks
-[@haseemajaz](https://github.com/haseemajaz), #45).
-
-**New in 1.7.0:** three more ways a repo can run code before you notice. npm 12
-extension files (`.npm-extension.cjs`/`.mjs`, plus `extension-file` in `.npmrc`),
-which `npm pack` still runs with `--ignore-scripts` on npm 12.2.3
-([npm/cli#10304](https://github.com/npm/cli/issues/10304)); dev container
-lifecycle commands, including `initializeCommand`, which runs on your own
-machine; and Bun settings: `preload`, custom registries and credentials in
-`bunfig.toml`, and `trustedDependencies` in `package.json`.
-
-**New in 1.6.0:** in an npm workspaces monorepo it flags `ignore-scripts=true`
-in a `.npmrc` inside a workspace folder. npm only reads the workspace root
-`.npmrc`, so that setting does nothing and the package's install scripts still
-run on a root install. Put the setting in the root `.npmrc` instead.
-
-**New in 1.5.0:** `.yarnrc` files are also checked for Yarn 1 `yarn-path`
-delegation, including quoted paths; unquoted `false` disables it. A harmless
-take-home demo shows two findings without running its install hook. The CLI and
-composite action are tested on Linux, Windows and macOS 15 (Intel), using
-Node 18, 20 and 22.
+**Latest release, 1.8.0:** flags `.envrc` files run by direnv (thanks [@NikolasPavlouCy](https://github.com/NikolasPavlouCy)) and non-registry specs in `overrides`, `resolutions` and `pnpm.overrides` (thanks [@haseemajaz](https://github.com/haseemajaz)). Every version is in the [changelog](#changelog).
 
 We also contributed a manual checklist for this situation to the [OWASP NPM Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html): the section "Inspecting a project you did not write" ([#2908](https://github.com/OWASP/CheatSheetSeries/pull/2908)).
 
@@ -199,6 +174,7 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 ## Changelog
 
+- **Unreleased (on main):** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy) and non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix).
 - **1.8.0:** flags `.envrc` files run by direnv (#39, #41, thanks @NikolasPavlouCy) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (#42, #45, thanks @haseemajaz).
 - **1.7.0:** flags npm 12 extension files and `extension-file` in `.npmrc` (npm/cli#10304), dev container lifecycle commands (`initializeCommand`, `onCreateCommand`, `updateContentCommand`, `postCreateCommand`, `postStartCommand`, `postAttachCommand`), Bun `preload` and `test.preload`, Bun registries and credentials in `bunfig.toml`, and `trustedDependencies` in `package.json`. Credentials are never printed.
 - **1.6.0:** flags `ignore-scripts=true` in a workspace folder `.npmrc`, which npm ignores in workspaces (#34). Not published to npm; the check shipped in 1.7.0. Supports `workspaces` arrays, `workspaces.packages` and `*`/`**` patterns.
