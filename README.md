@@ -8,14 +8,14 @@ A small Node script to run **before** `npm install` on a repo you did not write:
 
 It reads the project without running it and flags the places where code can run on your machine before you have read it:
 
-- **install hooks** in `package.json` (`preinstall`, `install`, `postinstall`, `prepare`) and dependencies that bypass the npm registry (git, tarball, `file:`, also inside `overrides` and `resolutions`; lockfile `resolved` URLs on main);
-- **package manager config** that changes what runs: `.npmrc`, `.yarnrc` / `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`, Corepack `packageManager` (on main), registry tokens and custom registries;
+- **install hooks** in `package.json` (`preinstall`, `install`, `postinstall`, `prepare`) and dependencies that bypass the npm registry (git, tarball, `file:`, also inside `overrides`, `resolutions` and lockfile `resolved` URLs);
+- **package manager config** that changes what runs: `.npmrc`, `.yarnrc` / `.yarnrc.yml`, `.pnpmfile.cjs`, `bunfig.toml`, Corepack `packageManager` URLs, registry tokens and custom registries;
 - **code that runs without npm install:** `.git/hooks`, risky `.git/config`, VS Code folder-open tasks, dev container commands, `.envrc`;
 - **suspicious patterns** in `.js`, `.cjs`, `.mjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx` and `.sh` files that fake interview repos and malicious packages tend to use.
 
 No dependencies. No network. Read only. Tested on Linux, Windows and macOS with Node 18, 20 and 22.
 
-**Latest release, 1.8.0:** flags `.envrc` files run by direnv (thanks [@NikolasPavlouCy](https://github.com/NikolasPavlouCy)) and non-registry specs in `overrides`, `resolutions` and `pnpm.overrides` (thanks [@haseemajaz](https://github.com/haseemajaz)). Every version is in the [changelog](#changelog).
+**Latest release, 1.9.0:** flags a Corepack `packageManager` that points at a URL or `file:` path (thanks [@NikolasPavlouCy](https://github.com/NikolasPavlouCy)) and non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (thanks [@Beehtrix](https://github.com/Beehtrix)). Every version is in the [changelog](#changelog).
 
 We also contributed a manual checklist for this situation to the [OWASP NPM Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html): the section "Inspecting a project you did not write" ([#2908](https://github.com/OWASP/CheatSheetSeries/pull/2908)).
 
@@ -60,7 +60,7 @@ scanner before trusting it; scanning is not a substitute for isolation.
 If you choose the npm package instead, run this from a trusted directory too:
 
 ```sh
-npx npm-install-audit@1.8.0 /absolute/path/to/take-home-task
+npx npm-install-audit@1.9.0 /absolute/path/to/take-home-task
 ```
 
 Unlike the standalone scan, `npx` may download and execute the scanner package.
@@ -74,7 +74,7 @@ for a short review workflow you can share with a colleague or hiring team.
 In GitHub Actions, add one step after checkout and before any install step (details in [GitHub Action](#github-action)):
 
 ```yaml
-- uses: cryptostrapon/npm-install-audit@v1.8.0
+- uses: cryptostrapon/npm-install-audit@v1.9.0
 ```
 
 Or without npm, as a single file:
@@ -125,7 +125,7 @@ Run the same check in a workflow, for example on a pull request from someone you
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: cryptostrapon/npm-install-audit@v1.8.0
+- uses: cryptostrapon/npm-install-audit@v1.9.0
   with:
     path: .                  # folder to check
     fail-on-findings: true   # set to false to only report
@@ -174,7 +174,7 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 ## Changelog
 
-- **Unreleased (on main):** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy) and non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix).
+- **1.9.0:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy) and non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix).
 - **1.8.0:** flags `.envrc` files run by direnv (#39, #41, thanks @NikolasPavlouCy) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (#42, #45, thanks @haseemajaz).
 - **1.7.0:** flags npm 12 extension files and `extension-file` in `.npmrc` (npm/cli#10304), dev container lifecycle commands (`initializeCommand`, `onCreateCommand`, `updateContentCommand`, `postCreateCommand`, `postStartCommand`, `postAttachCommand`), Bun `preload` and `test.preload`, Bun registries and credentials in `bunfig.toml`, and `trustedDependencies` in `package.json`. Credentials are never printed.
 - **1.6.0:** flags `ignore-scripts=true` in a workspace folder `.npmrc`, which npm ignores in workspaces (#34). Not published to npm; the check shipped in 1.7.0. Supports `workspaces` arrays, `workspaces.packages` and `*`/`**` patterns.
@@ -232,9 +232,9 @@ Thank you to everyone who added a check:
 |---|---|
 | <a href="https://github.com/ayushdwivedi-stack"><img src="https://github.com/ayushdwivedi-stack.png?size=48" width="48" alt="@ayushdwivedi-stack"></a> | [@ayushdwivedi-stack](https://github.com/ayushdwivedi-stack): TypeScript scanning, `--json` and non-registry dependencies (1.2.0) |
 | <a href="https://github.com/Doomguy-BFG9000"><img src="https://github.com/Doomguy-BFG9000.png?size=48" width="48" alt="@Doomguy-BFG9000"></a> | [@Doomguy-BFG9000](https://github.com/Doomguy-BFG9000): pnpm hook files, Yarn binaries and risky `.npmrc` settings (1.4.0) |
-| <a href="https://github.com/NikolasPavlouCy"><img src="https://github.com/NikolasPavlouCy.png?size=48" width="48" alt="@NikolasPavlouCy"></a> | [@NikolasPavlouCy](https://github.com/NikolasPavlouCy): `.envrc` files run by direnv (1.8.0); a `packageManager` field that points Corepack at a URL or `file:` path (on main, not yet released; PR #46) |
+| <a href="https://github.com/NikolasPavlouCy"><img src="https://github.com/NikolasPavlouCy.png?size=48" width="48" alt="@NikolasPavlouCy"></a> | [@NikolasPavlouCy](https://github.com/NikolasPavlouCy): `.envrc` files run by direnv (1.8.0); a `packageManager` field that points Corepack at a URL or `file:` path (1.9.0) |
 | <a href="https://github.com/haseemajaz"><img src="https://github.com/haseemajaz.png?size=48" width="48" alt="@haseemajaz"></a> | [@haseemajaz](https://github.com/haseemajaz): non-registry specs in `overrides`, `resolutions` and `pnpm.overrides` (1.8.0) |
-| <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (on main, not yet released; PR #47) |
+| <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (1.9.0) |
 
 
 
