@@ -15,7 +15,9 @@ It reads the project without running it and flags the places where code can run 
 
 No dependencies. No network. Read only. Tested on Linux, Windows and macOS with Node 18, 20 and 22.
 
-**Latest release, 1.9.0:** flags a Corepack `packageManager` that points at a URL or `file:` path (thanks [@NikolasPavlouCy](https://github.com/NikolasPavlouCy)) and non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (thanks [@Beehtrix](https://github.com/Beehtrix)). Every version is in the [changelog](#changelog).
+The name is literal: audit the install path of an unfamiliar repo before you run npm install.
+
+**Latest release, 1.8.0:** flags `.envrc` files run by direnv (thanks [@NikolasPavlouCy](https://github.com/NikolasPavlouCy)) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (thanks [@haseemajaz](https://github.com/haseemajaz)). Every version is in the [changelog](#changelog).
 
 We also contributed a manual checklist for this situation to the [OWASP NPM Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html): the section "Inspecting a project you did not write" ([#2908](https://github.com/OWASP/CheatSheetSeries/pull/2908)).
 
@@ -26,11 +28,17 @@ We also contributed a manual checklist for this situation to the [OWASP NPM Secu
 - **Open source maintainers:** look at a stranger's sample project or reproduction repo before running it.
 - **CI:** `--json` output and exit codes make it easy to gate unknown code.
 
+For ordinary crypto holders: this tool is for developers. CryptoStrapon also protects everyday holders. Cold wallet guide for holders: [English](https://github.com/cryptostrapon/cryptostrapon-public/blob/main/checklists/hardware-wallet-setup.md) | [Español](https://github.com/cryptostrapon/cryptostrapon-public/blob/main/checklists/hardware-wallet-setup.es.md). Guides and a free scam detector: [cryptostrapon.com](https://cryptostrapon.com).
+
 ## When to use it
 
 You got a take-home test from a recruiter, or a stranger asked you to "just run the project". Before the first `npm install`, spend 5 seconds on this. Install hooks run automatically with your user rights, so that one command is where fake interview repos often steal SSH keys, cloud credentials and wallet files.
 
 ## Quick start
+
+```sh
+npx npm-install-audit@1.8.0 /path/to/repo
+```
 
 ### Try it without installing dependencies
 
@@ -60,7 +68,7 @@ scanner before trusting it; scanning is not a substitute for isolation.
 If you choose the npm package instead, run this from a trusted directory too:
 
 ```sh
-npx npm-install-audit@1.9.0 /absolute/path/to/take-home-task
+npx npm-install-audit@1.8.0 /absolute/path/to/take-home-task
 ```
 
 Unlike the standalone scan, `npx` may download and execute the scanner package.
@@ -74,7 +82,7 @@ for a short review workflow you can share with a colleague or hiring team.
 In GitHub Actions, add one step after checkout and before any install step (details in [GitHub Action](#github-action)):
 
 ```yaml
-- uses: cryptostrapon/npm-install-audit@v1.9.0
+- uses: cryptostrapon/npm-install-audit@v1.8.0
 ```
 
 Or without npm, as a single file:
@@ -125,7 +133,7 @@ Run the same check in a workflow, for example on a pull request from someone you
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: cryptostrapon/npm-install-audit@v1.9.0
+- uses: cryptostrapon/npm-install-audit@v1.8.0
   with:
     path: .                  # folder to check
     fail-on-findings: true   # set to false to only report
@@ -174,7 +182,7 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 ## Changelog
 
-- **1.9.0:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy) and non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix).
+- **On main, not yet released:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy) and non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix).
 - **1.8.0:** flags `.envrc` files run by direnv (#39, #41, thanks @NikolasPavlouCy) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (#42, #45, thanks @haseemajaz).
 - **1.7.0:** flags npm 12 extension files and `extension-file` in `.npmrc` (npm/cli#10304), dev container lifecycle commands (`initializeCommand`, `onCreateCommand`, `updateContentCommand`, `postCreateCommand`, `postStartCommand`, `postAttachCommand`), Bun `preload` and `test.preload`, Bun registries and credentials in `bunfig.toml`, and `trustedDependencies` in `package.json`. Credentials are never printed.
 - **1.6.0:** flags `ignore-scripts=true` in a workspace folder `.npmrc`, which npm ignores in workspaces (#34). Not published to npm; the check shipped in 1.7.0. Supports `workspaces` arrays, `workspaces.packages` and `*`/`**` patterns.
@@ -232,9 +240,9 @@ Thank you to everyone who added a check:
 |---|---|
 | <a href="https://github.com/ayushdwivedi-stack"><img src="https://github.com/ayushdwivedi-stack.png?size=48" width="48" alt="@ayushdwivedi-stack"></a> | [@ayushdwivedi-stack](https://github.com/ayushdwivedi-stack): TypeScript scanning, `--json` and non-registry dependencies (1.2.0) |
 | <a href="https://github.com/Doomguy-BFG9000"><img src="https://github.com/Doomguy-BFG9000.png?size=48" width="48" alt="@Doomguy-BFG9000"></a> | [@Doomguy-BFG9000](https://github.com/Doomguy-BFG9000): pnpm hook files, Yarn binaries and risky `.npmrc` settings (1.4.0) |
-| <a href="https://github.com/NikolasPavlouCy"><img src="https://github.com/NikolasPavlouCy.png?size=48" width="48" alt="@NikolasPavlouCy"></a> | [@NikolasPavlouCy](https://github.com/NikolasPavlouCy): `.envrc` files run by direnv (1.8.0); a `packageManager` field that points Corepack at a URL or `file:` path (1.9.0) |
+| <a href="https://github.com/NikolasPavlouCy"><img src="https://github.com/NikolasPavlouCy.png?size=48" width="48" alt="@NikolasPavlouCy"></a> | [@NikolasPavlouCy](https://github.com/NikolasPavlouCy): `.envrc` files run by direnv (1.8.0); a `packageManager` field that points Corepack at a URL or `file:` path (on main, not yet released) |
 | <a href="https://github.com/haseemajaz"><img src="https://github.com/haseemajaz.png?size=48" width="48" alt="@haseemajaz"></a> | [@haseemajaz](https://github.com/haseemajaz): non-registry specs in `overrides`, `resolutions` and `pnpm.overrides` (1.8.0) |
-| <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (1.9.0) |
+| <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (on main, not yet released) |
 
 
 
@@ -247,9 +255,5 @@ Write-ups behind the checks, with reproductions:
 - [Does --ignore-scripts protect you from a take-home repo? Five ways it doesn't](https://dev.to/cryptostrapon/your-npmrc-says-ignore-scripts-the-repos-npmrc-wins-3j3)
 - [--ignore-scripts didn't stop this one: git dependencies on npm 10](https://dev.to/cryptostrapon/-ignore-scripts-didnt-stop-this-one-git-dependencies-on-npm-10-3154)
 - [Getting a checklist into the OWASP Cheat Sheet: what three reviewers changed](https://dev.to/cryptostrapon/getting-a-checklist-into-the-owasp-cheat-sheet-what-three-reviewers-changed-300h)
-
-## Related
-
-- [Before you set up a hardware wallet](https://github.com/cryptostrapon/cryptostrapon-public/blob/main/checklists/hardware-wallet-setup.md): the same verify-the-path habit for signing devices, in English and Spanish
 
 MIT licensed. Maintained by [CryptoStrapon](https://cryptostrapon.com).
