@@ -262,6 +262,16 @@ Thank you to everyone who added a check:
 
 
 
+## Further reading
+
+Write-ups behind the checks, with reproductions:
+
+- [You got a take-home test from a recruiter. You have 5 minutes before npm install](https://dev.to/cryptostrapon/you-got-a-take-home-test-from-a-recruiter-you-have-5-minutes-before-npm-install-1cei)
+- [Git hooks in a zip: the attack that never touches npm install](https://dev.to/cryptostrapon/your-take-home-repo-can-attack-you-without-npm-install-2495)
+- [Does --ignore-scripts protect you from a take-home repo? Five ways it doesn't](https://dev.to/cryptostrapon/your-npmrc-says-ignore-scripts-the-repos-npmrc-wins-3j3)
+- [--ignore-scripts didn't stop this one: git dependencies on npm 10](https://dev.to/cryptostrapon/-ignore-scripts-didnt-stop-this-one-git-dependencies-on-npm-10-3154)
+- [Getting a checklist into the OWASP Cheat Sheet: what three reviewers changed](https://dev.to/cryptostrapon/getting-a-checklist-into-the-owasp-cheat-sheet-what-three-reviewers-changed-300h)
+
 ## Related
 
 - [Before you set up a hardware wallet](https://github.com/cryptostrapon/cryptostrapon-public/blob/main/checklists/hardware-wallet-setup.md): the same verify-the-path habit for signing devices, in English and Spanish
