@@ -265,6 +265,9 @@ const NPM_CONFIG_RISKY = {
   "node-options": "node-options passes options to Node.js lifecycle processes",
   "init-module": "init-module selects the module npm init loads",
   "extension-file": "extension-file makes npm load a project file as code (npm 12 extensions)",
+  "git": "git selects the command npm runs for git dependencies",
+  "browser": "browser selects the program npm opens for docs, repo and bugs",
+  "editor": "editor selects the program npm edit and npm config edit open",
 };
 
 function checkRegistryConfig(file) {
@@ -300,12 +303,15 @@ function checkRegistryConfig(file) {
       flag(file, "ships a registry auth token, so the install can fetch packages the public registry does not show (token not printed)");
       continue;
     }
-    const setting = /\.npmrc$/.test(file) && line.match(/^(script-shell|ignore-scripts|node-options|init-module|extension-file)\s*=\s*(.*)$/);
+    const setting = /\.npmrc$/.test(file) && line.match(/^(script-shell|ignore-scripts|node-options|init-module|extension-file|git|browser|editor)\s*=\s*(.*)$/);
     if (setting) {
       const value = setting[2].trim();
       const quoted = value.match(/^(["'])(.*?)\1\s*(?:[;#].*)?$/);
       const configured = quoted ? quoted[2] : value.split(/[;#]/)[0].trim();
-      if (configured && (setting[1] !== "ignore-scripts" || configured === "false")) {
+      // browser also takes booleans: false prints URLs instead of opening a
+      // program, true uses the system opener. Neither runs a project file.
+      const browserBoolean = !quoted && setting[1] === "browser" && /^(true|false)$/i.test(configured);
+      if (configured && !browserBoolean && (setting[1] !== "ignore-scripts" || configured === "false")) {
         flag(file, NPM_CONFIG_RISKY[setting[1]]);
       } else if (setting[1] === "ignore-scripts" && configured === "true" && inWorkspaceFolder(file)) {
         flag(file, "ignore-scripts=true in a workspace folder has no effect: npm only reads the workspace root .npmrc, so these scripts still run on a root install");

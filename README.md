@@ -152,7 +152,7 @@ The step fails when anything is flagged and sets the `findings` output to the nu
 - base64 decoding at runtime
 - `curl | sh` and `wget | bash` pipes
 - paths to SSH keys, cloud credentials, wallet files and browser data
-- project `.npmrc` overrides for `script-shell`, `ignore-scripts=false`, `node-options`, `init-module` and `extension-file`, which change the programs or scripts npm runs
+- project `.npmrc` overrides for `script-shell`, `ignore-scripts=false`, `node-options`, `init-module`, `extension-file`, `git`, `browser` and `editor`, which change the programs npm scripts, git dependencies and `npm docs` / `npm edit` run (`browser=true` and `browser=false` only restore or suppress the system opener, so they are not flagged)
 - `ignore-scripts=true` in a `.npmrc` inside a workspace folder, which npm ignores in workspaces
 - npm 12 extension files (`.npm-extension.cjs`, `.npm-extension.mjs`), which npm loads as code; `npm pack` still runs them with `--ignore-scripts` on npm 12.2.3 ([npm/cli#10304](https://github.com/npm/cli/issues/10304))
 - dev container lifecycle commands in `.devcontainer/devcontainer.json` or `.devcontainer.json`: `initializeCommand` runs on your own machine, the others run when the container is created or started
