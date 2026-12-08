@@ -303,16 +303,18 @@ function checkRegistryConfig(file) {
       flag(file, "ships a registry auth token, so the install can fetch packages the public registry does not show (token not printed)");
       continue;
     }
-    const setting = /\.npmrc$/.test(file) && line.match(/^(script-shell|ignore-scripts|node-options|init-module|extension-file|git|browser|editor)\s*=\s*(.*)$/);
+    const setting = file.endsWith(".npmrc") &&
+      /^(script-shell|ignore-scripts|node-options|init-module|extension-file|git|browser|editor)\s*=/.exec(line);
     if (setting) {
-      const value = setting[2].trim();
+      const value = line.slice(setting[0].length).trim();
       const quoted = value.match(/^(["'])(.*?)\1\s*(?:[;#].*)?$/);
       const configured = quoted ? quoted[2] : value.split(/[;#]/)[0].trim();
-      // browser also takes booleans: false prints URLs instead of opening a
-      // program, true uses the system opener. npm stores both as booleans,
-      // quoted or not, and neither runs a project file.
-      const browserBoolean = setting[1] === "browser" && /^(true|false)$/i.test(configured);
-      if (configured && !browserBoolean && (setting[1] !== "ignore-scripts" || configured === "false")) {
+      // browser also takes booleans and null: false prints URLs instead of
+      // opening a program, true uses the system opener, null restores the
+      // default. npm only parses the lowercase words, quoted or not, and none
+      // of them runs a project file.
+      const browserInert = setting[1] === "browser" && /^(true|false|null)$/.test(configured);
+      if (configured && !browserInert && (setting[1] !== "ignore-scripts" || configured === "false")) {
         flag(file, NPM_CONFIG_RISKY[setting[1]]);
       } else if (setting[1] === "ignore-scripts" && configured === "true" && inWorkspaceFolder(file)) {
         flag(file, "ignore-scripts=true in a workspace folder has no effect: npm only reads the workspace root .npmrc, so these scripts still run on a root install");
