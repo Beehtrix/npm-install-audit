@@ -309,8 +309,9 @@ function checkRegistryConfig(file) {
       const quoted = value.match(/^(["'])(.*?)\1\s*(?:[;#].*)?$/);
       const configured = quoted ? quoted[2] : value.split(/[;#]/)[0].trim();
       // browser also takes booleans: false prints URLs instead of opening a
-      // program, true uses the system opener. Neither runs a project file.
-      const browserBoolean = !quoted && setting[1] === "browser" && /^(true|false)$/i.test(configured);
+      // program, true uses the system opener. npm stores both as booleans,
+      // quoted or not, and neither runs a project file.
+      const browserBoolean = setting[1] === "browser" && /^(true|false)$/i.test(configured);
       if (configured && !browserBoolean && (setting[1] !== "ignore-scripts" || configured === "false")) {
         flag(file, NPM_CONFIG_RISKY[setting[1]]);
       } else if (setting[1] === "ignore-scripts" && configured === "true" && inWorkspaceFolder(file)) {
