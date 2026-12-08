@@ -63,7 +63,7 @@ for (const [dir, file] of [["node-options", "project-bootstrap.cjs"], ["init-mod
 for (const [dir, file] of [["git", "fake-git.cjs"], ["browser", "fake-browser.cjs"], ["editor", "fake-editor.cjs"]]) {
   const rel = "npmrc-" + dir + "/tools/" + file;
   write(rel, "#!/usr/bin/env node\n" + 'require("fs").writeFileSync(' + JSON.stringify(npmrcMarker) + ', "executed");\n');
-  fs.chmodSync(path.join(tmp, rel), 0o755);
+  fs.chmodSync(path.join(tmp, rel), 0o700);
 }
 write("npmrc-boundary/.npmrc", '  ignore-scripts = "false" ; explicit override\r\nscript-shell = "./custom shell" # custom shell\r\n');
 write("npmrc-safe/.npmrc", "# script-shell=ignored\n; node-options=ignored\n# init-module=ignored\n; ignore-scripts=false\nignore-scripts=true\nnode-options=\ninit-module=\"\"\nscript-shell=''\ngit=\nbrowser=\nbrowser=false\nbrowser=true\nbrowser=\"false\"\nbrowser='true'\nbrowser=null\nbrowser=\"null\"\neditor=\"\"\nscript-shell-example=ignored\ngit-example=ignored\nbrowser-example=ignored\neditor-example=ignored\nignore-scripts=falsehood\n");
