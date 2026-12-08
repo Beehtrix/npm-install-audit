@@ -298,9 +298,35 @@ function checkRegistryConfig(file) {
   try { text = readSmall(file, 2e5) ?? ""; } catch { return; }
   const yarn = /\.yarnrc\.yml$/.test(file);
   const yarnClassic = /[\\/]\.yarnrc$/.test(file);
+  let plugins = false;
   for (const raw of text.split(/\r\n|\r|\n/)) {
     const line = raw.trim();
+    if (plugins && line && !/^\s/.test(raw) && !line.startsWith("#") && !line.startsWith(";") && !/^plugins\s*:/.test(line)) plugins = false;
     if (!line || line.startsWith("#") || line.startsWith(";")) continue;
+    if (yarn && /^plugins\s*:/.test(line)) {
+      plugins = !/^plugins\s*:\s*\[\s*\]\s*(?:#.*)?$/.test(line);
+      continue;
+    }
+    if (yarn && plugins) {
+      const pathLine = line.match(/^-\s*path\s*:\s*(.*)$/) || line.match(/^path\s*:\s*(.*)$/);
+      if (pathLine) {
+        const value = pathLine[1].trim();
+        const quoted = value.match(/^(["'])(.*?)\1\s*(?:#.*)?$/);
+        const pluginPath = quoted ? quoted[2] : value.split(/\s+#/)[0].trim();
+        if (pluginPath && !pluginPath.startsWith("#") && !/^(?:\/|~|\$|\.\.\/|[a-z]:[\\/])/i.test(pluginPath) && !/^[a-z]+:\/\//i.test(pluginPath)) {
+          flag(file, "plugins loads a project file as a Yarn plugin on every command: " + pluginPath);
+        }
+        continue;
+      }
+      const specLine = line.match(/^-\s*spec\s*:\s*(.*)$/) || line.match(/^spec\s*:\s*(.*)$/);
+      if (specLine) {
+        const value = specLine[1].trim();
+        const quoted = value.match(/^(["'])(.*?)\1\s*(?:#.*)?$/);
+        const spec = quoted ? quoted[2] : value.split(/\s+#/)[0].trim();
+        if (/^https?:\/\//i.test(spec)) flag(file, "plugins fetches a plugin over the network and loads it on every Yarn command: " + spec);
+        continue;
+      }
+    }
     const classicPath = yarnClassic && line.match(/^yarn-path\s+(.*)$/);
     if (classicPath) {
       const value = classicPath[1].trim();
