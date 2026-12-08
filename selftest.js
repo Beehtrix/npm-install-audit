@@ -51,14 +51,17 @@ const npmrcSettings = [
   ["node-options", "--require=./project-bootstrap.cjs", "node-options passes options to Node.js lifecycle processes"],
   ["init-module", "./project-init.cjs", "init-module selects the module npm init loads"],
   ["extension-file", "./tools/ext.mjs", "extension-file makes npm load a project file as code (npm 12 extensions)"],
+  ["git", "./project-git.cjs", "git makes npm run a project file for git dependencies"],
+  ["browser", "./project-browser.cjs", "browser makes npm docs, repo and bugs run a project file"],
+  ["editor", "./project-editor.cjs", "editor makes npm edit and npm config edit run a project file"],
 ];
 for (const [key, value] of npmrcSettings) write("npmrc-" + key + "/.npmrc", key + "=" + value + "\n");
 const npmrcMarker = path.join(tmp, "npmrc-module-executed");
-for (const [dir, file] of [["node-options", "project-bootstrap.cjs"], ["init-module", "project-init.cjs"]]) {
+for (const [dir, file] of [["node-options", "project-bootstrap.cjs"], ["init-module", "project-init.cjs"], ["git", "project-git.cjs"], ["browser", "project-browser.cjs"], ["editor", "project-editor.cjs"]]) {
   write("npmrc-" + dir + "/" + file, 'require("fs").writeFileSync(' + JSON.stringify(npmrcMarker) + ', "executed");\n');
 }
 write("npmrc-boundary/.npmrc", '  ignore-scripts = "false" ; explicit override\r\nscript-shell = "./custom shell" # custom shell\r\n');
-write("npmrc-safe/.npmrc", "# script-shell=ignored\n; node-options=ignored\n# init-module=ignored\n; ignore-scripts=false\nignore-scripts=true\nnode-options=\ninit-module=\"\"\nscript-shell=''\nscript-shell-example=ignored\nignore-scripts=falsehood\n");
+write("npmrc-safe/.npmrc", "# script-shell=ignored\n; node-options=ignored\n# init-module=ignored\n; ignore-scripts=false\nignore-scripts=true\nnode-options=\ninit-module=\"\"\nscript-shell=''\nscript-shell-example=ignored\nignore-scripts=falsehood\neditor=code\nbrowser=false\ngit=/usr/bin/git\ngit=../outside-git.cjs\ngit=\neditor-example=./ignored.cjs\n");
 write("npmrc-yarn/.yarnrc", "script-shell=ignored\nignore-scripts=false\nnode-options=ignored\ninit-module=ignored\n");
 write("npmrc-yarn/.yarnrc.yml", "script-shell=ignored\nignore-scripts=false\nnode-options=ignored\ninit-module=ignored\n");
 write("npmrc-mixed/.npmrc", "node-options=--require=./project-bootstrap.cjs\n//registry.npmjs.org/:_authToken=npm_SECRET789\n@acme:registry=https://npm.evil.example/\n");
