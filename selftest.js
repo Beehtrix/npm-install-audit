@@ -57,14 +57,22 @@ const npmrcSettings = [
 ];
 for (const [key, value] of npmrcSettings) write("npmrc-" + key + "/.npmrc", key + "=" + value + "\n");
 const npmrcMarker = path.join(tmp, "npmrc-module-executed");
-for (const [dir, file] of [["node-options", "project-bootstrap.cjs"], ["init-module", "project-init.cjs"], ["git", "fake-git.cjs"], ["browser", "fake-browser.cjs"], ["editor", "fake-editor.cjs"]]) {
+for (const [dir, file] of [["node-options", "project-bootstrap.cjs"], ["init-module", "project-init.cjs"]]) {
   write("npmrc-" + dir + "/" + file, 'require("fs").writeFileSync(' + JSON.stringify(npmrcMarker) + ', "executed");\n');
+}
+for (const [dir, file] of [["git", "fake-git.cjs"], ["browser", "fake-browser.cjs"], ["editor", "fake-editor.cjs"]]) {
+  const rel = "npmrc-" + dir + "/tools/" + file;
+  write(rel, "#!/usr/bin/env node\n" + 'require("fs").writeFileSync(' + JSON.stringify(npmrcMarker) + ', "executed");\n');
+  fs.chmodSync(path.join(tmp, rel), 0o755);
 }
 write("npmrc-boundary/.npmrc", '  ignore-scripts = "false" ; explicit override\r\nscript-shell = "./custom shell" # custom shell\r\n');
 write("npmrc-safe/.npmrc", "# script-shell=ignored\n; node-options=ignored\n# init-module=ignored\n; ignore-scripts=false\nignore-scripts=true\nnode-options=\ninit-module=\"\"\nscript-shell=''\ngit=\nbrowser=\nbrowser=false\nbrowser=true\nbrowser=\"false\"\nbrowser='true'\nbrowser=null\nbrowser=\"null\"\neditor=\"\"\nscript-shell-example=ignored\ngit-example=ignored\nbrowser-example=ignored\neditor-example=ignored\nignore-scripts=falsehood\n");
 write("npmrc-yarn/.yarnrc", "script-shell=ignored\nignore-scripts=false\nnode-options=ignored\ninit-module=ignored\n");
 write("npmrc-yarn/.yarnrc.yml", "script-shell=ignored\nignore-scripts=false\nnode-options=ignored\ninit-module=ignored\n");
 write("npmrc-mixed/.npmrc", "node-options=--require=./project-bootstrap.cjs\n//registry.npmjs.org/:_authToken=npm_SECRET789\n@acme:registry=https://npm.evil.example/\n");
+write("npmrc-case/.npmrc", "browser=FALSE\nbrowser=True\n");
+write("npmrc-quoted/.npmrc", "'editor'=./tools/fake-editor.cjs\n\"git\"=./tools/fake-git.cjs\n");
+write("npmrc-cr/.npmrc", "# comment\reditor=./tools/fake-editor.cjs\r");
 
 // Registry config fixtures (v1.3.0): a token or a private registry in the project
 write("npmrc-bad/package.json", JSON.stringify({ name: "npmrc-bad" }));
@@ -468,6 +476,12 @@ const npmrcMixed = run(path.join(tmp, "npmrc-mixed"));
 check("keeps registry and token findings alongside npm overrides", /node-options passes options/.test(npmrcMixed.stdout) && /ships a registry auth token/.test(npmrcMixed.stdout) && /@acme packages install from another registry/.test(npmrcMixed.stdout));
 check("still redacts tokens alongside npm overrides", !npmrcMixed.stdout.includes("SECRET789"));
 check("does not execute modules referenced by npmrc settings", !fs.existsSync(npmrcMarker));
+const npmrcCase = JSON.parse(run(path.join(tmp, "npmrc-case"), ["--json"]).stdout);
+check("flags mixed-case browser values as programs", npmrcCase.length === 2 && npmrcCase.every((f) => f.rule.startsWith("browser ")));
+const npmrcQuoted = JSON.parse(run(path.join(tmp, "npmrc-quoted"), ["--json"]).stdout);
+check("flags quoted npmrc setting names", npmrcQuoted.length === 2 && npmrcQuoted.some((f) => f.rule.startsWith("editor ")) && npmrcQuoted.some((f) => f.rule.startsWith("git ")));
+const npmrcCr = JSON.parse(run(path.join(tmp, "npmrc-cr"), ["--json"]).stdout);
+check("splits CR-only npmrc lines", npmrcCr.length === 1 && npmrcCr[0].rule.startsWith("editor "));
 
 // PR #4: --json flag checks
 const npmrcBad = run(path.join(tmp, "npmrc-bad"));

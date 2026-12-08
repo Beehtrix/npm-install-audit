@@ -275,7 +275,7 @@ function checkRegistryConfig(file) {
   try { text = readSmall(file, 2e5) ?? ""; } catch { return; }
   const yarn = /\.yarnrc\.yml$/.test(file);
   const yarnClassic = /[\\/]\.yarnrc$/.test(file);
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of text.split(/\r\n|\r|\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith("#") || line.startsWith(";")) continue;
     const classicPath = yarnClassic && line.match(/^yarn-path\s+(.*)$/);
@@ -304,8 +304,9 @@ function checkRegistryConfig(file) {
       continue;
     }
     const setting = file.endsWith(".npmrc") &&
-      /^(script-shell|ignore-scripts|node-options|init-module|extension-file|git|browser|editor)\s*=/.exec(line);
+      /^(['"]?)(script-shell|ignore-scripts|node-options|init-module|extension-file|git|browser|editor)\1\s*=/.exec(line);
     if (setting) {
+      const key = setting[2];
       const value = line.slice(setting[0].length).trim();
       const quoted = value.match(/^(["'])(.*?)\1\s*(?:[;#].*)?$/);
       const configured = quoted ? quoted[2] : value.split(/[;#]/)[0].trim();
@@ -313,10 +314,10 @@ function checkRegistryConfig(file) {
       // opening a program, true uses the system opener, null restores the
       // default. npm only parses the lowercase words, quoted or not, and none
       // of them runs a project file.
-      const browserInert = setting[1] === "browser" && /^(true|false|null)$/.test(configured);
-      if (configured && !browserInert && (setting[1] !== "ignore-scripts" || configured === "false")) {
-        flag(file, NPM_CONFIG_RISKY[setting[1]]);
-      } else if (setting[1] === "ignore-scripts" && configured === "true" && inWorkspaceFolder(file)) {
+      const browserInert = key === "browser" && /^(true|false|null)$/.test(configured);
+      if (configured && !browserInert && (key !== "ignore-scripts" || configured === "false")) {
+        flag(file, NPM_CONFIG_RISKY[key]);
+      } else if (key === "ignore-scripts" && configured === "true" && inWorkspaceFolder(file)) {
         flag(file, "ignore-scripts=true in a workspace folder has no effect: npm only reads the workspace root .npmrc, so these scripts still run on a root install");
       }
       continue;
