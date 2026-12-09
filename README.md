@@ -20,7 +20,7 @@ The name is literal: audit the install path of an unfamiliar repo before you run
 
 **Latest release, 1.8.0:** flags `.envrc` files run by direnv (thanks [@NikolasPavlouCy](https://github.com/NikolasPavlouCy)) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (thanks [@haseemajaz](https://github.com/haseemajaz)). Every version is in the [changelog](#changelog).
 
-We also contributed a manual checklist for this situation to the [OWASP NPM Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html): the section "Inspecting a project you did not write" ([#2908](https://github.com/OWASP/CheatSheetSeries/pull/2908)).
+We also contributed a manual checklist for this situation to the [OWASP NPM Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html): the section "Inspecting a project you did not write" ([#2908](https://github.com/OWASP/CheatSheetSeries/pull/2908)), and a note that `--ignore-scripts` does not stop a git dependency's `prepare` script on npm 10 ([#3116](https://github.com/OWASP/CheatSheetSeries/pull/3116)).
 
 ## Who it is for
 
@@ -183,7 +183,7 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 ## Changelog
 
-- **On main, not yet released:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy), non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix), and `.npmrc` `git`, `browser` or `editor` set to a file inside the project (#38, thanks @Beehtrix).
+- **On main, not yet released:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy), non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix), `.npmrc` `git`, `browser` or `editor` set to a file inside the project (#38, #55, thanks @Beehtrix), and git hooks set up by Husky, lefthook and simple-git-hooks (#50, #52, thanks @victorvlr).
 - **1.8.0:** flags `.envrc` files run by direnv (#39, #41, thanks @NikolasPavlouCy) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (#42, #45, thanks @haseemajaz).
 - **1.7.0:** flags npm 12 extension files and `extension-file` in `.npmrc` (npm/cli#10304), dev container lifecycle commands (`initializeCommand`, `onCreateCommand`, `updateContentCommand`, `postCreateCommand`, `postStartCommand`, `postAttachCommand`), Bun `preload` and `test.preload`, Bun registries and credentials in `bunfig.toml`, and `trustedDependencies` in `package.json`. Credentials are never printed.
 - **1.6.0:** flags `ignore-scripts=true` in a workspace folder `.npmrc`, which npm ignores in workspaces (#34). Not published to npm; the check shipped in 1.7.0. Supports `workspaces` arrays, `workspaces.packages` and `*`/`**` patterns.
@@ -243,7 +243,8 @@ Thank you to everyone who added a check:
 | <a href="https://github.com/Doomguy-BFG9000"><img src="https://github.com/Doomguy-BFG9000.png?size=48" width="48" alt="@Doomguy-BFG9000"></a> | [@Doomguy-BFG9000](https://github.com/Doomguy-BFG9000): pnpm hook files, Yarn binaries and risky `.npmrc` settings (1.4.0) |
 | <a href="https://github.com/NikolasPavlouCy"><img src="https://github.com/NikolasPavlouCy.png?size=48" width="48" alt="@NikolasPavlouCy"></a> | [@NikolasPavlouCy](https://github.com/NikolasPavlouCy): `.envrc` files run by direnv (1.8.0); a `packageManager` field that points Corepack at a URL or `file:` path (on main, not yet released) |
 | <a href="https://github.com/haseemajaz"><img src="https://github.com/haseemajaz.png?size=48" width="48" alt="@haseemajaz"></a> | [@haseemajaz](https://github.com/haseemajaz): non-registry specs in `overrides`, `resolutions` and `pnpm.overrides` (1.8.0) |
-| <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (on main, not yet released) |
+| <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json`; `.npmrc` `git`, `browser` and `editor` pointing into the project (on main, not yet released) |
+| <a href="https://github.com/victorvlr"><img src="https://github.com/victorvlr.png?size=48" width="48" alt="@victorvlr"></a> | [@victorvlr](https://github.com/victorvlr): git hook managers: Husky, lefthook and simple-git-hooks (on main, not yet released) |
 
 
 
