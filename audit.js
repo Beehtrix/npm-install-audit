@@ -265,14 +265,31 @@ const NPM_CONFIG_RISKY = {
   "node-options": "node-options passes options to Node.js lifecycle processes",
   "init-module": "init-module selects the module npm init loads",
   "extension-file": "extension-file makes npm load a project file as code (npm 12 extensions)",
+  "git": "git makes npm run a project file for git dependencies",
+  "browser": "browser makes npm docs, repo and bugs run a project file",
+  "editor": "editor makes npm edit and npm config edit run a project file",
 };
+
+// npm runs `git`, launches `browser` and `editor` as programs. A bare name is
+// looked up on PATH, but a path that resolves inside the project runs the repo's
+// own file, so those three only count when the value points into the project.
+// npm also accepts the array forms (`browser[]=`, `git[0]=`) and hands the
+// elements to the same launcher, so a bracketed key counts the same way.
+const NPM_CONFIG_LOCAL_EXEC = new Set(["git", "browser", "editor"]);
+function isProjectLocalCommand(command) {
+  if (!command || /^(true|false)$/i.test(command)) return false;
+  if (command === "~" || /^~[\\/]/.test(command)) return false;
+  if (!/[\\/]/.test(command)) return false;
+  const relative = path.relative(root, path.resolve(root, command));
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
 
 function checkRegistryConfig(file) {
   let text = "";
   try { text = readSmall(file, 2e5) ?? ""; } catch { return; }
   const yarn = /\.yarnrc\.yml$/.test(file);
   const yarnClassic = /[\\/]\.yarnrc$/.test(file);
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of text.split(/\r\n|\r|\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith("#") || line.startsWith(";")) continue;
     const classicPath = yarnClassic && line.match(/^yarn-path\s+(.*)$/);
@@ -300,14 +317,18 @@ function checkRegistryConfig(file) {
       flag(file, "ships a registry auth token, so the install can fetch packages the public registry does not show (token not printed)");
       continue;
     }
-    const setting = /\.npmrc$/.test(file) && line.match(/^(script-shell|ignore-scripts|node-options|init-module|extension-file)\s*=\s*(.*)$/);
+    const setting = /\.npmrc$/.test(file) && line.match(/^(['"]?)(script-shell|ignore-scripts|node-options|init-module|extension-file|git|browser|editor)\1(?:\s*\[\s*\d*\s*\])?\s*=\s*(.*)$/);
     if (setting) {
-      const value = setting[2].trim();
+      const key = setting[2];
+      const value = setting[3].trim();
       const quoted = value.match(/^(["'])(.*?)\1\s*(?:[;#].*)?$/);
       const configured = quoted ? quoted[2] : value.split(/[;#]/)[0].trim();
-      if (configured && (setting[1] !== "ignore-scripts" || configured === "false")) {
-        flag(file, NPM_CONFIG_RISKY[setting[1]]);
-      } else if (setting[1] === "ignore-scripts" && configured === "true" && inWorkspaceFolder(file)) {
+      const risky = NPM_CONFIG_LOCAL_EXEC.has(key)
+        ? isProjectLocalCommand(configured)
+        : (key !== "ignore-scripts" || configured === "false");
+      if (configured && risky) {
+        flag(file, NPM_CONFIG_RISKY[key]);
+      } else if (key === "ignore-scripts" && configured === "true" && inWorkspaceFolder(file)) {
         flag(file, "ignore-scripts=true in a workspace folder has no effect: npm only reads the workspace root .npmrc, so these scripts still run on a root install");
       }
       continue;

@@ -152,7 +152,7 @@ The step fails when anything is flagged and sets the `findings` output to the nu
 - base64 decoding at runtime
 - `curl | sh` and `wget | bash` pipes
 - paths to SSH keys, cloud credentials, wallet files and browser data
-- project `.npmrc` overrides for `script-shell`, `ignore-scripts=false`, `node-options`, `init-module` and `extension-file`, which change the programs or scripts npm runs
+- project `.npmrc` overrides for `script-shell`, `ignore-scripts=false`, `node-options`, `init-module` and `extension-file`, which change the programs or scripts npm runs, and `git`, `browser` or `editor` set to a path inside the project, which npm then runs for git dependencies, `npm docs`/`repo`/`bugs` and `npm edit` (a bare program name from PATH is not flagged)
 - `ignore-scripts=true` in a `.npmrc` inside a workspace folder, which npm ignores in workspaces
 - npm 12 extension files (`.npm-extension.cjs`, `.npm-extension.mjs`), which npm loads as code; `npm pack` still runs them with `--ignore-scripts` on npm 12.2.3 ([npm/cli#10304](https://github.com/npm/cli/issues/10304))
 - dev container lifecycle commands in `.devcontainer/devcontainer.json` or `.devcontainer.json`: `initializeCommand` runs on your own machine, the others run when the container is created or started
@@ -182,7 +182,7 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 ## Changelog
 
-- **On main, not yet released:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy) and non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix).
+- **On main, not yet released:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy), non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix), and `.npmrc` `git`, `browser` or `editor` set to a file inside the project (#38, thanks @Beehtrix).
 - **1.8.0:** flags `.envrc` files run by direnv (#39, #41, thanks @NikolasPavlouCy) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (#42, #45, thanks @haseemajaz).
 - **1.7.0:** flags npm 12 extension files and `extension-file` in `.npmrc` (npm/cli#10304), dev container lifecycle commands (`initializeCommand`, `onCreateCommand`, `updateContentCommand`, `postCreateCommand`, `postStartCommand`, `postAttachCommand`), Bun `preload` and `test.preload`, Bun registries and credentials in `bunfig.toml`, and `trustedDependencies` in `package.json`. Credentials are never printed.
 - **1.6.0:** flags `ignore-scripts=true` in a workspace folder `.npmrc`, which npm ignores in workspaces (#34). Not published to npm; the check shipped in 1.7.0. Supports `workspaces` arrays, `workspaces.packages` and `*`/`**` patterns.

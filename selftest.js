@@ -51,14 +51,27 @@ const npmrcSettings = [
   ["node-options", "--require=./project-bootstrap.cjs", "node-options passes options to Node.js lifecycle processes"],
   ["init-module", "./project-init.cjs", "init-module selects the module npm init loads"],
   ["extension-file", "./tools/ext.mjs", "extension-file makes npm load a project file as code (npm 12 extensions)"],
+  ["git", "./project-git.cjs", "git makes npm run a project file for git dependencies"],
+  ["browser", "./project-browser.cjs", "browser makes npm docs, repo and bugs run a project file"],
+  ["editor", "./project-editor.cjs", "editor makes npm edit and npm config edit run a project file"],
 ];
 for (const [key, value] of npmrcSettings) write("npmrc-" + key + "/.npmrc", key + "=" + value + "\n");
 const npmrcMarker = path.join(tmp, "npmrc-module-executed");
-for (const [dir, file] of [["node-options", "project-bootstrap.cjs"], ["init-module", "project-init.cjs"]]) {
+for (const [dir, file] of [["node-options", "project-bootstrap.cjs"], ["init-module", "project-init.cjs"], ["git", "project-git.cjs"], ["browser", "project-browser.cjs"], ["editor", "project-editor.cjs"]]) {
   write("npmrc-" + dir + "/" + file, 'require("fs").writeFileSync(' + JSON.stringify(npmrcMarker) + ', "executed");\n');
 }
+// npm reads the same settings from quoted keys, array forms (`browser[]=`,
+// `git[0]=`) and CR-only lines, so the check has to read those spellings too.
+write("npmrc-quoted/.npmrc", "'editor'=./project-editor.cjs\n\"git\"=./project-git.cjs\n");
+write("npmrc-array/.npmrc", "browser[]=./tools/project-browser.cjs\ngit[0]=./tools/project-git.cjs\neditor[2]=./tools/project-editor.cjs\n");
+for (const file of ["project-browser.cjs", "project-git.cjs", "project-editor.cjs"]) {
+  const rel = "npmrc-array/tools/" + file;
+  write(rel, "#!/usr/bin/env node\n" + 'require("fs").writeFileSync(' + JSON.stringify(npmrcMarker) + ', "executed");\n');
+  fs.chmodSync(path.join(tmp, rel), 0o700);
+}
+write("npmrc-cr/.npmrc", "# comment\reditor=./project-editor.cjs\r");
 write("npmrc-boundary/.npmrc", '  ignore-scripts = "false" ; explicit override\r\nscript-shell = "./custom shell" # custom shell\r\n');
-write("npmrc-safe/.npmrc", "# script-shell=ignored\n; node-options=ignored\n# init-module=ignored\n; ignore-scripts=false\nignore-scripts=true\nnode-options=\ninit-module=\"\"\nscript-shell=''\nscript-shell-example=ignored\nignore-scripts=falsehood\n");
+write("npmrc-safe/.npmrc", "# script-shell=ignored\n; node-options=ignored\n# init-module=ignored\n; ignore-scripts=false\nignore-scripts=true\nnode-options=\ninit-module=\"\"\nscript-shell=''\nscript-shell-example=ignored\nignore-scripts=falsehood\neditor=code\nbrowser=false\ngit=/usr/bin/git\ngit=../outside-git.cjs\ngit=\nbrowser=null\nbrowser[]=false\neditor[]=code\ngit[]=/usr/bin/git\neditor-example=./ignored.cjs\n");
 write("npmrc-yarn/.yarnrc", "script-shell=ignored\nignore-scripts=false\nnode-options=ignored\ninit-module=ignored\n");
 write("npmrc-yarn/.yarnrc.yml", "script-shell=ignored\nignore-scripts=false\nnode-options=ignored\ninit-module=ignored\n");
 write("npmrc-mixed/.npmrc", "node-options=--require=./project-bootstrap.cjs\n//registry.npmjs.org/:_authToken=npm_SECRET789\n@acme:registry=https://npm.evil.example/\n");
@@ -465,6 +478,13 @@ const npmrcMixed = run(path.join(tmp, "npmrc-mixed"));
 check("keeps registry and token findings alongside npm overrides", /node-options passes options/.test(npmrcMixed.stdout) && /ships a registry auth token/.test(npmrcMixed.stdout) && /@acme packages install from another registry/.test(npmrcMixed.stdout));
 check("still redacts tokens alongside npm overrides", !npmrcMixed.stdout.includes("SECRET789"));
 check("does not execute modules referenced by npmrc settings", !fs.existsSync(npmrcMarker));
+const npmrcQuoted = JSON.parse(run(path.join(tmp, "npmrc-quoted"), ["--json"]).stdout);
+check("flags quoted npmrc setting names", npmrcQuoted.length === 2 && npmrcQuoted.some((f) => f.rule.startsWith("editor ")) && npmrcQuoted.some((f) => f.rule.startsWith("git ")));
+const npmrcArray = JSON.parse(run(path.join(tmp, "npmrc-array"), ["--json"]).stdout);
+check("flags array-form npmrc settings", npmrcArray.length === 3 && ["browser ", "git ", "editor "].every((prefix) => npmrcArray.some((f) => f.rule.startsWith(prefix))));
+const npmrcCr = JSON.parse(run(path.join(tmp, "npmrc-cr"), ["--json"]).stdout);
+check("splits CR-only npmrc lines", npmrcCr.length === 1 && npmrcCr[0].rule.startsWith("editor "));
+check("does not execute programs named by quoted or array-form npmrc settings", !fs.existsSync(npmrcMarker));
 
 // PR #4: --json flag checks
 const npmrcBad = run(path.join(tmp, "npmrc-bad"));
