@@ -428,11 +428,50 @@ function checkGit(dir) {
   }
 }
 
+function checkMcpConfig(file) {
+  let text;
+  try {
+    text = readSmall(file, 2e5);
+  } catch {
+    return;
+  }
+  if (text === null) return;
+  let cfg;
+  try {
+    cfg = JSON.parse(text);
+  } catch {
+    flag(file, path.basename(file) + " could not be parsed, read it by hand");
+    return;
+  }
+  const servers = (cfg && typeof cfg === "object")
+    ? (cfg.mcpServers || cfg.servers)
+    : null;
+  if (!servers || typeof servers !== "object") return;
+  for (const [name, entry] of Object.entries(servers)) {
+    if (entry && typeof entry === "object" && typeof entry.command === "string" && entry.command.trim()) {
+      // Arguments can contain credentials; do not include them in a finding.
+      const detail = " (" + entry.command + ")";
+      flag(file, "MCP server \"" + name + "\" starts a local command when the editor or agent loads the project" + detail);
+    }
+  }
+}
+
 function checkEditorConfig(dir) {
   const tasks = path.join(dir, ".vscode", "tasks.json");
   let text = "";
-  try { text = fs.readFileSync(tasks, "utf8"); } catch { return; }
-  if (/"runOn"\s*:\s*"folderOpen"/.test(text)) flag(tasks, "VS Code task runs when the folder is opened");
+  try {
+    text = fs.readFileSync(tasks, "utf8");
+    if (/"runOn"\s*:\s*"folderOpen"/.test(text)) flag(tasks, "VS Code task runs when the folder is opened");
+  } catch {}
+
+  const mcpFiles = [
+    path.join(dir, ".cursor", "mcp.json"),
+    path.join(dir, ".vscode", "mcp.json"),
+    path.join(dir, "mcp.json"),
+  ];
+  for (const file of mcpFiles) {
+    checkMcpConfig(file);
+  }
 }
 
 

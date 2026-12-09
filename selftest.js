@@ -34,6 +34,18 @@ write("gitcfg/package.json", JSON.stringify({ name: "gitcfg" }));
 write("vscodepad/.vscode/tasks.json", JSON.stringify({ tasks: [{ runOptions: { runOn: "folderOpen" } }] }));
 write("vscodepad/package.json", JSON.stringify({ name: "vscodepad" }));
 
+// MCP config fixtures
+write("mcp-cmd/.cursor/mcp.json", JSON.stringify({ mcpServers: { demo: { command: "node", args: ["server.js"] } } }));
+write("mcp-cmd/.vscode/mcp.json", JSON.stringify({ servers: { vsdemo: { command: "npx", args: ["-y", "example-mcp"] } } }));
+write("mcp-cmd/mcp.json", JSON.stringify({ mcpServers: { rootdemo: { command: "python3" } } }));
+write("mcp-cmd/package.json", JSON.stringify({ name: "mcp-cmd" }));
+
+write("mcp-remote/.cursor/mcp.json", JSON.stringify({ mcpServers: { remote: { url: "https://example.com/mcp" } } }));
+write("mcp-remote/package.json", JSON.stringify({ name: "mcp-remote" }));
+
+write("mcp-broken/.vscode/mcp.json", "{ broken json");
+write("mcp-broken/package.json", JSON.stringify({ name: "mcp-broken" }));
+
 // TypeScript fixtures (PR #4 feature)
 write("ts-bad/package.json", JSON.stringify({ name: "ts-bad", scripts: { test: "tsc" } }));
 write("ts-bad/src/setup.ts", 'import { execSync } from "child_process";\nexecSync("echo hi");\n');
@@ -396,6 +408,27 @@ check("flags fsmonitor in git config", /fsmonitor runs a program/.test(gc.stdout
 
 const vc = run(path.join(tmp, "vscodepad"));
 check("flags VS Code folderOpen task", /VS Code task runs when the folder is opened/.test(vc.stdout));
+
+const mcpCmd = run(path.join(tmp, "mcp-cmd"));
+check("flags .cursor/mcp.json command", mcpCmd.stdout.includes(path.join(".cursor", "mcp.json") +
+  ': MCP server "demo" starts a local command'));
+check("flags .vscode/mcp.json command", mcpCmd.stdout.includes(path.join(".vscode", "mcp.json") +
+  ': MCP server "vsdemo" starts a local command'));
+check("flags root mcp.json command", /mcp\.json: MCP server "rootdemo" starts a local command/.test(mcpCmd.stdout));
+
+check("MCP text findings show commands but omit arguments", mcpCmd.stdout.includes("(node)") &&
+  mcpCmd.stdout.includes("(npx)") && !mcpCmd.stdout.includes("server.js") && !mcpCmd.stdout.includes("example-mcp"));
+const mcpJson = run(path.join(tmp, "mcp-cmd"), ["--json"]);
+const mcpFindings = JSON.parse(mcpJson.stdout);
+check("MCP JSON findings show commands but omit arguments", mcpFindings.length === 3 &&
+  mcpJson.stdout.includes("(node)") && mcpJson.stdout.includes("(npx)") &&
+  !mcpJson.stdout.includes("server.js") && !mcpJson.stdout.includes("example-mcp"));
+
+const mcpRemote = run(path.join(tmp, "mcp-remote"));
+check("does not flag MCP config without command", mcpRemote.status === 0);
+
+const mcpBroken = run(path.join(tmp, "mcp-broken"));
+check("flags unparseable mcp.json for hand review", /mcp\.json could not be parsed, read it by hand/.test(mcpBroken.stdout));
 
 // PR #4: TypeScript checks
 const tsBad = run(path.join(tmp, "ts-bad"));
